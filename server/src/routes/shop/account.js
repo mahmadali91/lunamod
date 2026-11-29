@@ -13,6 +13,7 @@ const legal = require('../../shop/legal');
 const { notifyAdmins, getVapid, pushEndpointOk } = require('../../notify');
 const chat = require('../../chat');
 const { SECRET, round, normPhone, hashCode, ipOf, customerAuth, customerToken, avatarUpload, mail, hashEmail, normEmail, emailReady, emailCodeLimits, emailFailsLimit, sendEmailCode } = require('./common');
+const { parseLines } = require('./catalog');
 
 const r = express.Router();
 r.get('/me', customerAuth(), ah(async (req, res) => {

@@ -18,6 +18,7 @@ const r = express.Router();
 // ---------- витрина ----------
 async function stockWhere(s) { return s.warehouseId ? { warehouseId: Number(s.warehouseId) } : {}; }
 const { slugify } = require('../products');
+const { reviewSummary } = require('./community');
 const productUrl = (p) => `/product/${p.id}-${p.slug || slugify(p.name) || 'tovar'}`;
 
 const sumStock = (stocks, s) => (stocks || []).filter((x) => !s.warehouseId || x.warehouseId === Number(s.warehouseId)).reduce((a, x) => a + x.quantity, 0);
