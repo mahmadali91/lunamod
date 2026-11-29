@@ -16,6 +16,7 @@ const { SECRET, round, normPhone, hashCode, ipOf, customerAuth, customerToken, a
 
 const r = express.Router();
 const { cartInfo, parseLines } = require('./catalog');
+const { checkPromo, bonusLimit, spendBonus, releaseOrder, reservedMap } = require('../../shop/loyalty');
 // ---------- заказы ----------
 const orderInclude = { items: { include: { product: { select: { id: true, parentId: true, images: { where: { kind: 'image' }, take: 1, orderBy: { sort: 'asc' }, select: { path: true } }, parent: { select: { images: { where: { kind: 'image' }, take: 1, orderBy: { sort: 'asc' }, select: { path: true } } } } } } } } };
 const publicOrder = (o) => ({ ...o, adminNote: undefined, paymentId: undefined,
@@ -72,23 +73,40 @@ r.post('/orders', customerAuth(), ah(async (req, res) => {
     if (!busy) await prisma.customer.update({ where: { id: customer.id }, data: { phone: orderPhone } }).catch(() => {});
   }
 
-  // проверка остатков и цен — по базе; доставка — пересчёт на сервере
+  // цены — по базе; доставка — пересчёт на сервере
   const c = await cartInfo(prisma, s, lines);
-  for (const { p, quantity } of c.items) {
-    const stock = p.stocks.filter((x) => !s.warehouseId || x.warehouseId === Number(s.warehouseId)).reduce((a, x) => a + x.quantity, 0);
-    if (s.allowBackorder !== '1' && quantity > stock) throw new HttpError(400, stock > 0 ? `«${p.name}»: в наличии только ${stock} шт.` : `«${p.name}» закончился`);
-  }
   const q = await delivery.quote(s, String(b.delivery || ''), b.deliveryTo || {}, { subtotal: c.subtotal, weight: c.weight });
+  // остатки: склад, с которого спишем (выбранный магазин или склад магазина), минус отложенное под открытые заказы
+  const storeId = q.info?.storeId || null;
+  const whId = storeId || (s.warehouseId ? Number(s.warehouseId) : null);
+  const reserved = await reservedMap(prisma, c.items.map((i) => i.p.id), { warehouseId: whId, defaultWarehouseId: s.warehouseId ? Number(s.warehouseId) : null });
+  for (const { p, quantity } of c.items) {
+    const stock = p.stocks.filter((x) => !whId || x.warehouseId === whId).reduce((a, x) => a + x.quantity, 0) - (reserved.get(p.id) || 0);
+    if (s.allowBackorder !== '1' && quantity > stock) throw new HttpError(400, stock > 0 ? `«${p.name}»: ${storeId ? 'в этом магазине ' : ''}в наличии только ${stock} шт.` : `«${p.name}» ${storeId ? 'нет в этом магазине' : 'закончился'}`);
+  }
+  // промокод и баллы — тоже только на сервере
+  const promo = b.promoCode ? await checkPromo(prisma, b.promoCode, { customerId: customer.id, subtotal: c.subtotal, deliveryPrice: q.price }) : null;
+  const discount = promo?.discount || 0;
+  const goodsAfter = c.subtotal - (promo?.kind === 'delivery' ? 0 : discount);
+  const bonusUsed = Math.min(Math.max(0, Math.floor(Number(b.bonus) || 0)), bonusLimit(s, customer.bonusBalance, goodsAfter));
 
   const order = await prisma.$transaction(async (tx) => {
     const number = await nextNumber(tx, 'order_seq', 'Z-');
-    return tx.order.create({ data: {
+    if (promo) {
+      const pc = await tx.promoCode.findUnique({ where: { code: promo.code } });
+      const upd = await tx.promoCode.updateMany({ where: { id: pc.id, ...(pc.maxUses ? { uses: { lt: pc.maxUses } } : {}) }, data: { uses: { increment: 1 } } });
+      if (!upd.count) throw new HttpError(400, 'Промокод больше не действует');
+    }
+    const o = await tx.order.create({ data: {
       number, customerId: customer.id, paymentMethod: method,
-      delivery: q.methodId, deliveryName: q.name, deliveryInfo: JSON.stringify(q.info), address: q.address,
+      delivery: q.methodId, deliveryName: q.name, deliveryInfo: JSON.stringify(q.info), address: q.address, storeId,
       name: str(b.name) || customer.name, phone: orderPhone, comment: str(b.comment), agreedAt: new Date(),
-      subtotal: c.subtotal, deliveryPrice: q.price, total: round(c.subtotal + q.price),
+      subtotal: c.subtotal, deliveryPrice: q.price, promoCode: promo?.code || null, promoKind: promo?.kind || null, discount, bonusUsed,
+      total: round(c.subtotal + q.price - discount - bonusUsed),
       items: { create: c.items.map(({ p, quantity }) => ({ productId: p.id, name: p.name, price: p.price, quantity })) },
     }, include: orderInclude });
+    await spendBonus(tx, customer.id, o.id, bonusUsed, number);
+    return o;
   });
   if (str(b.name) && !customer.name) await prisma.customer.update({ where: { id: customer.id }, data: { name: str(b.name) } });
   if (q.address && !customer.address && !['pickup'].includes(q.methodId)) await prisma.customer.update({ where: { id: customer.id }, data: { address: q.address } }).catch(() => {});
@@ -101,6 +119,17 @@ r.post('/orders', customerAuth(), ah(async (req, res) => {
     try { paymentUrl = await startPayment(s, order); } catch (e) { return res.status(201).json({ order: publicOrder(order), paymentError: e.message }); }
   }
   res.status(201).json({ order: publicOrder(order), paymentUrl });
+}));
+
+// проверка промокода и баллов до оформления (итог всё равно пересчитывается при создании заказа)
+r.post('/promo/check', customerAuth(), ah(async (req, res) => {
+  const s = await getShopSettings();
+  const lines = parseLines(req.body.items).slice(0, 100);
+  if (!lines.length) throw new HttpError(400, 'Корзина пуста');
+  const c = await cartInfo(prisma, s, lines);
+  const promo = await checkPromo(prisma, req.body.code, { customerId: req.customer.cid, subtotal: c.subtotal, deliveryPrice: Number(req.body.deliveryPrice) || 0 });
+  if (!promo) throw new HttpError(400, 'Введите промокод');
+  res.json(promo);
 }));
 
 r.get('/orders', customerAuth(), ah(async (req, res) => {
@@ -143,7 +172,10 @@ r.post('/orders/:id/test-pay', customerAuth(), ah(async (req, res) => {
 r.post('/orders/:id/cancel', customerAuth(), ah(async (req, res) => {
   const o = await myOrder(req);
   if (!['new'].includes(o.status) || o.paymentStatus === 'paid') throw new HttpError(400, 'Этот заказ уже нельзя отменить — свяжитесь с магазином');
-  await prisma.order.update({ where: { id: o.id }, data: { status: 'cancelled' } });
+  await prisma.$transaction(async (tx) => {
+    const upd = await tx.order.updateMany({ where: { id: o.id, status: 'new' }, data: { status: 'cancelled' } });
+    if (upd.count) await releaseOrder(tx, o);
+  });
   res.json(publicOrder(await myOrder(req)));
 }));
 

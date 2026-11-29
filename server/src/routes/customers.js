@@ -100,6 +100,7 @@ r.get('/:id(\\d+)', ah(async (req, res) => {
     prisma.favorite.findMany({ where: { customerId: id }, take: 20, select: { productId: true } }),
     prisma.stockSubscription.count({ where: { customerId: id, notifiedAt: null } }),
   ]);
+  const bonusTx = await prisma.bonusTx.findMany({ where: { customerId: id }, orderBy: { id: 'desc' }, take: 20 });
   const orderAgg = await prisma.order.aggregate({ where: { customerId: id }, _count: { _all: true }, _sum: { total: true }, _max: { createdAt: true } });
   const totalSec = (await prisma.visitSession.aggregate({ where: { customerId: id, startedAt: { gte: since } }, _sum: { durationSec: true } }))._sum.durationSec || 0;
 
@@ -125,7 +126,7 @@ r.get('/:id(\\d+)', ah(async (req, res) => {
   res.json({
     customer: c,
     stats: { ordersCount: orderAgg._count._all, ordersSum: orderAgg._sum.total || 0, lastOrderAt: orderAgg._max.createdAt, visits30d: sessions.length, time30dSec: totalSec, favorites: favorites.length, waitlist },
-    orders, chats, sessions, phoneChanges,
+    orders, chats, sessions, phoneChanges, bonusTx,
     interests: {
       products: [...byProduct.values()].sort((a, b) => b.views - a.views).slice(0, 5),
       categories: [...byCat.values()].sort((a, b) => b.views - a.views).slice(0, 5),
@@ -133,6 +134,22 @@ r.get('/:id(\\d+)', ah(async (req, res) => {
       lastEvents: events.slice(0, 10).map((e) => ({ type: e.type, path: e.path, query: e.query, at: e.createdAt })),
     },
   });
+}));
+
+// ---------- ручное начисление / списание баллов ----------
+r.post('/:id(\\d+)/bonus', ah(async (req, res) => {
+  const id = Number(req.params.id);
+  const amount = Math.round(Number(req.body.amount) || 0);
+  const note = String(req.body.note || '').trim().slice(0, 180);
+  if (!amount) throw new HttpError(400, 'Укажите количество баллов (со знаком минус — списать)');
+  if (!note) throw new HttpError(400, 'Укажите причину');
+  await prisma.$transaction(async (tx) => {
+    const where = amount < 0 ? { id, bonusBalance: { gte: -amount } } : { id };
+    const upd = await tx.customer.updateMany({ where, data: { bonusBalance: { increment: amount } } });
+    if (!upd.count) throw new HttpError(400, 'Нельзя списать больше, чем есть на счёте');
+    await tx.bonusTx.create({ data: { customerId: id, amount, kind: 'manual', note: `${note} (${req.user.name || req.user.login || 'админ'})`.slice(0, 190) } });
+  });
+  res.json({ ok: true, balance: (await prisma.customer.findUnique({ where: { id }, select: { bonusBalance: true } })).bonusBalance });
 }));
 
 // ---------- сообщение одному клиенту ----------

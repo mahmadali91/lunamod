@@ -200,6 +200,9 @@ function OrderModal({ id, onClose, onChange }) {
       <div className="mt-3 space-y-0.5 text-right text-sm">
         <div className="text-slate-500">Товары: {money(o.subtotal)}</div>
         {o.delivery !== 'pickup' && <div className="text-slate-500">Доставка: {o.deliveryPrice ? money(o.deliveryPrice) : 'бесплатно'}</div>}
+        {o.discount > 0 && <div className="text-emerald-700">Промокод {o.promoCode}: −{money(o.discount)}</div>}
+        {o.bonusUsed > 0 && <div className="text-emerald-700">Оплачено баллами: −{money(o.bonusUsed)}</div>}
+        {o.bonusEarned > 0 && <div className="text-slate-500">Начислено баллов: +{o.bonusEarned}</div>}
         <div className="text-xl font-bold">Итого: {money(o.total)}</div>
       </div>
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500">

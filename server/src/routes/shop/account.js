@@ -23,6 +23,15 @@ r.get('/me', customerAuth(), ah(async (req, res) => {
   res.json({ ...rest, hasPassword: Boolean(passwordHash) });
 }));
 
+// история бонусных баллов
+r.get('/me/bonus', customerAuth(), ah(async (req, res) => {
+  const [c, tx] = await Promise.all([
+    prisma.customer.findUnique({ where: { id: req.customer.cid }, select: { bonusBalance: true } }),
+    prisma.bonusTx.findMany({ where: { customerId: req.customer.cid }, orderBy: { id: 'desc' }, take: 50, select: { id: true, amount: true, kind: true, note: true, createdAt: true } }),
+  ]);
+  res.json({ balance: c?.bonusBalance || 0, history: tx });
+}));
+
 // ---------- избранное ----------
 // избранное: только товары, которые сейчас есть на сайте; скрытые, архивные и удалённые убираем
 async function liveFavorites(cid) {

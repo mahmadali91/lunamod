@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Banknote, CreditCard, Loader2, QrCode } from 'lucide-react';
+import { Banknote, CreditCard, Loader2, QrCode, Tag, Gift, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import DeliveryPicker from '../DeliveryPicker';
 import { shopApi } from '../api';
@@ -26,19 +26,37 @@ export default function Checkout() {
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState(null); // { code, kind, discount }
+  const [promoErr, setPromoErr] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [useBonus, setUseBonus] = useState(false);
   useEffect(() => { if (auth.me) setF((x) => ({ ...x, name: x.name || auth.me.name || '', phone: x.phone || (auth.me.phone ? '+' + auth.me.phone : '') })); }, [auth.me]);
   if (!auth.me) return <Navigate to="/cart" replace />;
   if (!cart.items.length) return <Navigate to="/cart" replace />;
 
   const deliveryPrice = dl.price ?? null;
-  const total = cart.total + (deliveryPrice || 0);
   const lines = cart.items.map((i) => ({ productId: i.id, quantity: i.quantity }));
+  // скидка: для «бесплатной доставки» — стоимость доставки, иначе — от суммы товаров (сервер всё пересчитает)
+  const discount = !promo ? 0 : promo.kind === 'delivery' ? (deliveryPrice || 0) : promo.discount;
+  const goodsAfter = cart.total - (promo && promo.kind !== 'delivery' ? promo.discount : 0);
+  const bonusCfg = config.bonus;
+  const balance = Math.floor(auth.me.bonusBalance || 0);
+  const bonusMax = bonusCfg ? Math.max(0, Math.floor(Math.min(balance, goodsAfter * bonusCfg.maxPayPercent / 100))) : 0;
+  const bonus = useBonus ? bonusMax : 0;
+  const total = Math.max(0, cart.total + (deliveryPrice || 0) - discount - bonus);
+
+  const applyPromo = async () => {
+    setPromoBusy(true); setPromoErr('');
+    try { setPromo(await shopApi('/promo/check', { method: 'POST', body: { code: promoInput, items: lines, deliveryPrice: deliveryPrice || 0 } })); }
+    catch (err) { setPromo(null); setPromoErr(err.message); } finally { setPromoBusy(false); }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError('');
     try {
-      const r = await shopApi('/orders', { method: 'POST', body: { ...f, items: lines, delivery: dl.methodId, deliveryTo: dl.to, agree } });
+      const r = await shopApi('/orders', { method: 'POST', body: { ...f, items: lines, delivery: dl.methodId, deliveryTo: dl.to, agree, promoCode: promo?.code || '', bonus } });
       ecommerce('purchase', cart.items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity })), { id: r.order.number || r.order.id, revenue: r.order.total });
       // онлайн-оплата: товары остаются в корзине, пока банк не подтвердит оплату
       const online = ['tbank', 'sbp'].includes(r.order.paymentMethod) && r.order.paymentStatus !== 'paid';
@@ -85,7 +103,33 @@ export default function Checkout() {
           <div className="mt-4 space-y-1 border-t border-slate-200 pt-4 text-sm">
             <div className="flex justify-between"><span className="text-slate-600">Товары</span><span>{money(cart.total)}</span></div>
             <div className="flex justify-between"><span className="text-slate-600">Доставка{dl.days ? ` (${dl.days})` : ''}</span><span>{deliveryPrice === null ? '—' : deliveryPrice ? money(deliveryPrice) : 'бесплатно'}</span></div>
+            {discount > 0 && <div className="flex justify-between text-emerald-700"><span>Промокод {promo.code}</span><span>−{money(discount)}</span></div>}
+            {bonus > 0 && <div className="flex justify-between text-emerald-700"><span>Баллами</span><span>−{money(bonus)}</span></div>}
           </div>
+          {config.promo && (
+            <div className="mt-4">
+              {promo ? (
+                <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                  <Tag size={16} className="shrink-0" /><span className="flex-1">Промокод <b>{promo.code}</b> применён{promo.kind === 'delivery' ? ' — доставка бесплатно' : ''}</span>
+                  <button type="button" onClick={() => { setPromo(null); setPromoInput(''); }} className="rounded-full p-1 hover:bg-emerald-100" aria-label="Убрать промокод"><X size={16} /></button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input value={promoInput} onChange={(e) => setPromoInput(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (promoInput.trim()) applyPromo(); } }}
+                    placeholder="Промокод" autoComplete="off" className="min-w-0 flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm uppercase outline-none focus:border-slate-900" />
+                  <button type="button" disabled={!promoInput.trim() || promoBusy} onClick={applyPromo} className="shrink-0 rounded-2xl border border-slate-900 px-4 text-sm font-semibold disabled:opacity-40">{promoBusy ? <Loader2 size={16} className="animate-spin" /> : 'Применить'}</button>
+                </div>
+              )}
+              {promoErr && <p className="mt-1.5 text-xs text-rose-600">{promoErr}</p>}
+            </div>
+          )}
+          {bonusCfg && (
+            <label className={`mt-3 flex items-start gap-2.5 rounded-2xl bg-white p-3 text-sm ${bonusMax ? '' : 'opacity-60'}`}>
+              <input type="checkbox" disabled={!bonusMax} checked={useBonus && bonusMax > 0} onChange={(e) => setUseBonus(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-slate-900" />
+              <span><span className="flex items-center gap-1.5 font-medium"><Gift size={15} />Списать баллы{bonusMax ? `: ${bonusMax}` : ''}</span>
+                <span className="block text-xs text-slate-500">На счёте {balance} б. · можно оплатить до {bonusCfg.maxPayPercent}% товаров · за этот заказ начислим ~{Math.floor((goodsAfter - bonus) * bonusCfg.percent / 100)} б.</span></span>
+            </label>
+          )}
           <div className="mt-3 flex justify-between text-lg font-bold"><span>Итого</span><span>{money(total)}</span></div>
           <label className="mt-4 flex items-start gap-2.5 text-xs text-slate-600">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-slate-900" />

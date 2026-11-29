@@ -24,6 +24,9 @@ model Warehouse {
   address   String? @db.Text
   note      String? @db.Text
   active    Boolean         @default(true)
+  // магазин на сайте: показывать наличие и давать забрать заказ здесь
+  storeVisible Boolean      @default(false)
+  storeHours   String?
   createdAt DateTime        @default(now())
   stocks    Stock[]
   movements StockMovement[]
@@ -298,6 +301,8 @@ model Customer {
   avatar           String? // /uploads/avatars/...
   marketingConsentAt DateTime? // согласие на рекламные сообщения
   marketingPush    Boolean   @default(true)
+  bonusBalance     Float     @default(0) // бонусные баллы (1 балл = 1 ₽)
+  bonusTx          BonusTx[]
   cart          String?   @db.Text // корзина (для напоминания о брошенной корзине)
   cartUpdatedAt DateTime?
   cartReminded  Int       @default(0) // 0 — не напоминали, 1 — через 2 ч, 2 — через сутки
@@ -433,6 +438,12 @@ model Order {
   subtotal      Float       @default(0)
   deliveryPrice Float       @default(0)
   total         Float       @default(0)
+  promoCode     String? // применённый промокод
+  promoKind     String? // percent | fixed | delivery
+  discount      Float       @default(0) // скидка по промокоду, ₽
+  bonusUsed     Float       @default(0) // оплачено баллами
+  bonusEarned   Float       @default(0) // начислено баллов за заказ
+  storeId       Int? // магазин (склад), где покупатель заберёт заказ
   saleId        Int? // продажа, созданная при выдаче заказа
   adminNote     String?     @db.Text
   agreedAt      DateTime? // принял оферту и условия возврата
@@ -592,4 +603,36 @@ model ProductLink {
   linked    Product @relation("LookItem", fields: [linkedId], references: [id], onDelete: Cascade)
 
   @@unique([productId, linkedId])
+}
+
+// Промокоды интернет-магазина
+model PromoCode {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique // хранится заглавными буквами
+  kind        String    @default("percent") // percent | fixed | delivery
+  value       Float     @default(0)
+  minTotal    Float     @default(0) // минимальная сумма товаров
+  startsAt    DateTime?
+  endsAt      DateTime?
+  maxUses     Int? // всего применений (пусто — без ограничений)
+  perCustomer Int       @default(1) // на одного покупателя (0 — без ограничений)
+  uses        Int       @default(0)
+  active      Boolean   @default(true)
+  note        String?   @db.Text
+  createdAt   DateTime  @default(now())
+}
+
+// Движение бонусных баллов покупателя
+model BonusTx {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  orderId    Int?
+  amount     Float // + начисление, − списание
+  kind       String // earn | spend | refund | cancel | manual
+  note       String?
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([orderId])
 }

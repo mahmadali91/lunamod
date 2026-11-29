@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, Check, Heart, Ruler, Bell, BellRing, X, Star } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Check, Heart, Ruler, Bell, BellRing, X, Star, Store } from 'lucide-react';
 import { shopApi } from '../api';
 import { useShop } from '../store';
 import ProductCard from '../ProductCard';
@@ -8,6 +8,44 @@ import Gallery from '../Gallery';
 import Reviews, { Stars } from '../Reviews';
 import RecentlyViewed, { rememberViewed } from '../RecentlyViewed';
 import { ecommerce } from '../metrika';
+
+/** Наличие в магазинах (где можно забрать заказ): по выбранному размеру или сумма по всем размерам */
+function StoreStock({ productId, size }) {
+  const { config } = useShop();
+  const [list, setList] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!config.stores?.length) return;
+    shopApi(`/products/${productId}/stores`).then(setList).catch(() => setList([]));
+  }, [productId, config.stores?.length]);
+  if (!list?.length) return null;
+  const qtyOf = (st) => (size ? st.sizes.find((x) => x.size === size)?.qty || 0 : st.total);
+  const label = (n) => (n <= 0 ? 'нет в наличии' : n < 3 ? 'мало' : 'есть');
+  const any = list.filter((st) => qtyOf(st) > 0).length;
+  return (
+    <section className="mt-6 rounded-2xl border border-slate-200 p-4">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left text-sm">
+        <Store size={18} className="shrink-0" />
+        <span className="flex-1"><span className="font-semibold">Наличие в магазинах</span>{size ? ` · размер ${size}` : ''}
+          <span className="block text-slate-500">{any ? `Можно забрать в ${any} из ${list.length} — выберите «Самовывоз» при оформлении` : 'Сейчас нет в магазинах — закажите с доставкой'}</span></span>
+        <span className="text-slate-400">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <ul className="mt-3 space-y-2 text-sm">
+          {list.map((st) => {
+            const n = qtyOf(st);
+            return (
+              <li key={st.id} className="flex items-start justify-between gap-3 border-t border-slate-100 pt-2">
+                <span><span className="font-medium">{st.name}</span>{st.address && <span className="block text-slate-500">{st.address}</span>}{st.hours && <span className="block text-xs text-slate-400">{st.hours}</span>}</span>
+                <span className={`shrink-0 font-medium ${n > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>{label(n)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function Shelf({ title, items }) {
   if (!items?.length) return null;
@@ -176,6 +214,7 @@ export default function Product() {
             </button>
           )}
           {inCart && <Link to="/cart" className="mt-3 flex items-center gap-2 text-sm text-emerald-700"><Check size={16} /> В корзине {inCart.quantity} шт. — перейти в корзину</Link>}
+          <StoreStock productId={p.id} size={hasV && sizes.length ? size : null} />
 
           {p.attributes.length > 0 && (
             <section className="mt-8">

@@ -101,12 +101,13 @@ const active = (r) => (r.active ? <Badge color="green">Активен</Badge> : 
 export function Warehouses() {
   return (
     <RefPage title="Склады" subtitle="Места хранения товара" path="/warehouses" icon={Warehouse} defaults={{ active: true }}
-      fields={[{ key: 'name', label: 'Название *', required: true }, { key: 'address', label: 'Адрес' }, { key: 'note', label: 'Примечание', textarea: true }, { key: 'active', label: '', checkbox: 'Активен' }]}
+      fields={[{ key: 'name', label: 'Название *', required: true }, { key: 'address', label: 'Адрес' }, { key: 'note', label: 'Примечание', textarea: true }, { key: 'active', label: '', checkbox: 'Активен' },
+        { key: 'storeVisible', label: '', checkbox: 'Магазин на сайте — показывать наличие и давать забрать заказ здесь' }, { key: 'storeHours', label: 'Часы работы (для сайта)' }]}
       columns={[
         { label: 'Название', render: (r) => <span className="font-medium">{r.name}</span> },
         { label: 'Адрес', render: (r) => r.address || '—' },
         { label: 'Товаров', render: (r) => r._count?.stocks ?? 0 },
-        { label: 'Статус', render: active },
+        { label: 'Статус', render: (r) => <>{active(r)}{r.storeVisible && <span className="ml-1"><Badge color="indigo">на сайте</Badge></span>}</> },
       ]} />
   );
 }

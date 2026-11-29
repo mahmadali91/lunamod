@@ -17,6 +17,8 @@ const loadOrder = async (id) => {
   o.items.forEach((i) => { i.product.article = articleOf(i.product.parentId || i.product.id); });
   return o;
 };
+const { earnBonus, releaseOrder } = require('../shop/loyalty');
+const round2 = (n) => Math.round(n * 100) / 100;
 const STATUSES = ['new', 'confirmed', 'ready', 'completed', 'cancelled'];
 
 r.get('/', ah(async (req, res) => {
@@ -48,7 +50,9 @@ r.post('/:id(\\d+)/status', ah(async (req, res) => {
   if (o.status === 'completed' || o.status === 'cancelled') throw new HttpError(400, 'Заказ уже закрыт');
 
   if (status === 'completed') {
-    const warehouse = s.warehouseId ? await prisma.warehouse.findUnique({ where: { id: Number(s.warehouseId) } }) : await prisma.warehouse.findFirst({ where: { active: true }, orderBy: { id: 'asc' } });
+    // забирают в магазине — списываем с его склада; иначе склад магазина из настроек
+    const whId = o.storeId || (s.warehouseId ? Number(s.warehouseId) : null);
+    const warehouse = whId ? await prisma.warehouse.findUnique({ where: { id: whId } }) : await prisma.warehouse.findFirst({ where: { active: true }, orderBy: { id: 'asc' } });
     if (!warehouse) throw new HttpError(400, 'Нет склада для списания — укажите склад в настройках магазина');
     await prisma.$transaction(async (tx) => {
       let channel = await tx.salesChannel.findFirst({ where: { name: 'Интернет-магазин' } });
@@ -57,8 +61,9 @@ r.post('/:id(\\d+)/status', ah(async (req, res) => {
       if (!cp) cp = await tx.counterparty.create({ data: { name: o.name || 'Покупатель +' + o.phone, phone: '+' + o.phone, type: 'customer', note: 'Покупатель интернет-магазина' } });
       const number = await nextNumber(tx, 'sale_seq', 'S-');
       const sale = await tx.sale.create({ data: {
-        number, warehouseId: warehouse.id, channelId: channel.id, counterpartyId: cp.id, total: o.total, discount: 0,
-        paymentMethod: ['tbank', 'sbp'].includes(o.paymentMethod) ? o.paymentMethod : 'cash', paidAmount: o.total, note: `Заказ ${o.number}`,
+        number, warehouseId: warehouse.id, channelId: channel.id, counterpartyId: cp.id, total: o.total, discount: round2(o.discount + o.bonusUsed),
+        paymentMethod: ['tbank', 'sbp'].includes(o.paymentMethod) ? o.paymentMethod : 'cash', paidAmount: o.total,
+        note: [`Заказ ${o.number}`, o.promoCode && `промокод ${o.promoCode}`, o.bonusUsed && `баллами ${o.bonusUsed} ₽`].filter(Boolean).join(', '),
       } });
       for (const i of o.items) {
         const p = await tx.product.findUnique({ where: { id: i.productId } });
@@ -67,6 +72,7 @@ r.post('/:id(\\d+)/status', ah(async (req, res) => {
         await tx.saleItem.update({ where: { id: it.id }, data: { costPrice: mv.cost } });
       }
       if (o.deliveryPrice > 0) { /* доставка входит в сумму продажи как услуга без товара */ }
+      await earnBonus(tx, s, o);
       await tx.order.update({ where: { id }, data: { status: 'completed', saleId: sale.id, paymentStatus: o.paymentMethod === 'cash' ? 'paid' : o.paymentStatus, paidAt: o.paidAt || new Date() } });
     });
   } else if (status === 'cancelled') {
@@ -74,7 +80,10 @@ r.post('/:id(\\d+)/status', ah(async (req, res) => {
     if (['tbank', 'sbp'].includes(o.paymentMethod) && o.paymentStatus === 'paid' && tbankReady(s)) {
       throw new HttpError(400, 'Заказ оплачен онлайн. Сначала верните деньги кнопкой «Вернуть», затем отменяйте заказ.');
     }
-    await prisma.order.update({ where: { id }, data: { status: 'cancelled' } });
+    await prisma.$transaction(async (tx) => {
+      const upd = await tx.order.updateMany({ where: { id, status: { notIn: ['completed', 'cancelled'] } }, data: { status: 'cancelled' } });
+      if (upd.count) await releaseOrder(tx, o);
+    });
   } else {
     await prisma.order.update({ where: { id }, data: { status } });
   }

@@ -1050,3 +1050,80 @@ test('покупатель: регистрация и вход по паролю
   const set = await sh('/me/password', { method: 'PUT', token: v.data.token, body: { password: 'ownerpass1' } });
   assert.equal(set.status, 200, 'после сброса пароль задаётся без текущего');
 });
+
+test('промокоды, бонусные баллы, наличие и резерв в магазинах', async () => {
+  const { receiptLines } = require('../src/shop/loyalty');
+  // чек Т-Банка: сумма позиций всегда равна сумме оплаты, копейки не теряются
+  const sumOf = (r) => r.goods.reduce((a, g) => a + g.price * g.qty, 0) + r.delivery;
+  const r1 = receiptLines({ items: [{ name: 'a', price: 333.33, quantity: 3 }, { name: 'b', price: 100, quantity: 1 }], deliveryPrice: 300, promoKind: 'percent', discount: 109.99, total: 1189.99 });
+  assert.equal(sumOf(r1), 118999); assert.equal(r1.delivery, 30000);
+  const r2 = receiptLines({ items: [{ name: 'a', price: 1000, quantity: 2 }], deliveryPrice: 300, promoKind: 'delivery', discount: 300, total: 1900 });
+  assert.equal(r2.delivery, 0, 'бесплатная доставка — строка доставки обнуляется'); assert.equal(sumOf(r2), 190000);
+  assert.ok(r1.goods.every((g) => Number.isInteger(g.price) && g.qty > 0));
+
+  const store = await ok('/warehouses', { method: 'POST', body: { name: 'Магазин ' + U, address: 'ТЦ Тестовый', storeVisible: true, storeHours: '10–20' } });
+  const methods = [{ id: 'pickup', carrier: 'pickup', name: 'Самовывоз', enabled: true, price: 0, description: 'склад' }, { id: 'courier', carrier: 'courier', name: 'Курьер', enabled: true, price: 300 }];
+  await ok('/orders/settings', { method: 'PUT', body: { tbankEnabled: '0', cashEnabled: '1', deliveryMethods: JSON.stringify(methods), warehouseId: String(w1.id), bonusEnabled: '1', bonusPercent: '10', bonusMaxPayPercent: '50' } });
+  const p = await ok('/products', { method: 'POST', body: { name: 'Бонус платье ' + U, price: 1000, costPrice: 400, initialStock: [{ warehouseId: w1.id, quantity: 5 }, { warehouseId: store.id, quantity: 2 }] } });
+  const cfg = (await shop('/config')).data;
+  assert.ok(cfg.stores.some((x) => x.id === store.id && x.hours === '10–20')); assert.equal(cfg.bonus.percent, 10);
+
+  // промокоды (создаёт только админ; код хранится заглавными)
+  const pct = await ok('/promo-codes', { method: 'POST', body: { code: 'pct' + U, kind: 'percent', value: 10, perCustomer: 1 } });
+  assert.equal(pct.code, ('PCT' + U).toUpperCase());
+  assert.equal((await api('/promo-codes', { method: 'POST', body: { code: 'pct' + U, kind: 'percent', value: 10 } })).status, 400, 'дубль');
+  assert.equal((await api('/promo-codes', { method: 'POST', body: { code: 'BAD' + U, kind: 'percent', value: 150 } })).status, 400, 'больше 100%');
+  await ok('/promo-codes', { method: 'POST', body: { code: 'FIX' + U, kind: 'fixed', value: 300, minTotal: 5000 } });
+  await ok('/promo-codes', { method: 'POST', body: { code: 'DLV' + U, kind: 'delivery', perCustomer: 0 } });
+  await ok('/promo-codes', { method: 'POST', body: { code: 'OLD' + U, kind: 'percent', value: 5, endsAt: '2020-01-01T23:59:59' } });
+
+  const em = `bonus${U}@example.ru`;
+  const reg = await shop('/auth/register', { method: 'POST', body: { email: em, password: 'bonuspass1', consent: true, captcha: await cap() } });
+  assert.equal(reg.status, 201, JSON.stringify(reg.data));
+  const ct = reg.data.token; const cid = reg.data.customer.id;
+  const phone = '79' + String(Date.now()).slice(-9);
+  const items = [{ productId: p.id, quantity: 2 }];
+  const check = (code) => shop('/promo/check', { method: 'POST', token: ct, body: { code, items } });
+  assert.equal((await check('нет' + U)).status, 400);
+  assert.equal((await check('OLD' + U)).status, 400, 'истёкший');
+  assert.match((await check('FIX' + U)).data.error, /от 5/, 'минимальная сумма');
+  assert.equal((await check('pct' + U)).data.discount, 200);
+
+  const base = { phone, agree: true, paymentMethod: 'cash', items };
+  const o1 = (await shop('/orders', { method: 'POST', token: ct, body: { ...base, delivery: 'courier', deliveryTo: { address: 'ул. Бонусная, 1' }, promoCode: 'pct' + U } })).data.order;
+  assert.equal(o1.discount, 200); assert.equal(o1.promoCode, 'PCT' + U.toUpperCase()); assert.equal(o1.total, 2100, '2000 − 10% + 300 доставка');
+  assert.equal((await shop('/orders', { method: 'POST', token: ct, body: { ...base, delivery: 'courier', deliveryTo: { address: 'x' }, promoCode: 'PCT' + U } })).status, 400, 'один раз на покупателя');
+  assert.equal((await ok('/promo-codes')).find((x) => x.id === pct.id).uses, 1);
+
+  // выдача: продажа со скидкой, начисление 10% от оплаченного деньгами
+  const done = await ok(`/orders/${o1.id}/status`, { method: 'POST', body: { status: 'completed' } });
+  assert.equal(done.bonusEarned, 180);
+  assert.equal((await ok('/sales/' + done.saleId)).discount, 200);
+  assert.equal((await shop('/me', { token: ct })).data.bonusBalance, 180);
+
+  // самовывоз из магазина: выбор обязателен при нескольких — тут один, подставляется сам; резерв уменьшает наличие
+  const st0 = (await shop(`/products/${p.id}/stores`)).data.find((x) => x.id === store.id);
+  assert.equal(st0.total, 2);
+  const o2 = (await shop('/orders', { method: 'POST', token: ct, body: { ...base, delivery: 'pickup', deliveryTo: { storeId: store.id }, bonus: 9999 } })).data.order;
+  assert.equal(o2.storeId, store.id); assert.equal(o2.bonusUsed, 180, 'не больше баланса'); assert.equal(o2.total, 1820);
+  assert.equal((await shop('/me', { token: ct })).data.bonusBalance, 0);
+  assert.equal((await shop(`/products/${p.id}/stores`)).data.find((x) => x.id === store.id).total, 0, 'товар отложен под заказ');
+  const o3 = await shop('/orders', { method: 'POST', token: ct, body: { ...base, items: [{ productId: p.id, quantity: 1 }], delivery: 'pickup', deliveryTo: { storeId: store.id } } });
+  assert.equal(o3.status, 400, 'в магазине больше нет свободного товара');
+  // отмена — баллы возвращаются, резерв снимается
+  assert.equal((await shop(`/orders/${o2.id}/cancel`, { method: 'POST', token: ct })).data.status, 'cancelled');
+  assert.equal((await shop('/me', { token: ct })).data.bonusBalance, 180);
+  assert.equal((await shop(`/products/${p.id}/stores`)).data.find((x) => x.id === store.id).total, 2);
+  const hist = (await shop('/me/bonus', { token: ct })).data.history.map((x) => x.kind);
+  assert.deepEqual(hist, ['refund', 'spend', 'earn']);
+
+  // промокод на бесплатную доставку
+  const o4 = (await shop('/orders', { method: 'POST', token: ct, body: { ...base, items: [{ productId: p.id, quantity: 1 }], delivery: 'courier', deliveryTo: { address: 'x' }, promoCode: 'dlv' + U } })).data.order;
+  assert.equal(o4.discount, 300); assert.equal(o4.total, 1000);
+  // ручное изменение баллов в админке
+  assert.equal((await api(`/customers/${cid}/bonus`, { method: 'POST', body: { amount: -500, note: 'тест' } })).status, 400, 'нельзя уйти в минус');
+  assert.equal((await ok(`/customers/${cid}/bonus`, { method: 'POST', body: { amount: 20, note: 'подарок' } })).balance, 200);
+
+  await ok('/orders/settings', { method: 'PUT', body: { bonusEnabled: '0' } });
+  await ok('/warehouses/' + store.id, { method: 'PUT', body: { ...store, storeVisible: false } });
+});
