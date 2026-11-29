@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Mail, Megaphone, Rss, Save, ExternalLink, Search as SearchIcon, BarChart3, Share2, Send, History, CheckCircle2, XCircle, AlertTriangle, CreditCard, Truck, Store, ShieldCheck, FileText, Bell, MessagesSquare, Plus, Trash2, RotateCcw, ChevronDown } from 'lucide-react';
+import { Mail, Megaphone, Rss, Save, ExternalLink, Search as SearchIcon, BarChart3, Share2, Send, History, CheckCircle2, XCircle, AlertTriangle, CreditCard, Truck, Store, ShieldCheck, FileText, Bell, MessagesSquare, Plus, Trash2, RotateCcw, ChevronDown, Gift } from 'lucide-react';
 import PushToggle from '../components/PushToggle';
 import { api } from '../api';
 import { Button, Field, PasswordInput, PageHeader, RefSelect, Spinner, useToast } from '../ui';
@@ -216,6 +216,14 @@ export default function ShopSettings() {
             <Button variant="secondary" size="sm" icon={ShieldCheck} loading={testing} onClick={testTbank}>Проверить ключи</Button>
           </div>
         )}
+      </Section>
+
+      <Section icon={Gift} title="Бонусные баллы" onSave={() => saveKeys(['bonusEnabled','bonusPercent','bonusMaxPayPercent'], 'Бонусные баллы')} saving={savingSection === 'Бонусные баллы'} hint="1 балл = 1 ₽. Баллы начисляются, когда заказ отмечен «Выполнен» (выдан), — от суммы товаров, оплаченной деньгами. При отмене заказа списанные баллы возвращаются. Промокоды — в разделе «Промокоды».">
+        <Check v={s.bonusEnabled} set={f('bonusEnabled')} label="Включить бонусные баллы для покупателей сайта" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Начислять, % от суммы товаров">{inp('bonusPercent', { type: 'number', min: 0, max: 50 })}</Field>
+          <Field label="Оплачивать баллами не больше, % от суммы товаров">{inp('bonusMaxPayPercent', { type: 'number', min: 0, max: 100 })}</Field>
+        </div>
       </Section>
 
       <Section icon={FileText} title="Продавец и документы" onSave={() => saveKeys(['sellerName','sellerInn','sellerOgrn','sellerAddress','sellerEmail','sellerPhone','returnAddress','legalDate','legal_privacy','legal_consent','legal_offer','legal_returns','legal_terms'], 'Продавец и документы')} saving={savingSection === 'Продавец и документы'} hint="Реквизиты показываются в подвале сайта и подставляются в документы. Тексты — типовые шаблоны: проверьте их у юриста под ваш бизнес.">

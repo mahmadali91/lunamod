@@ -334,7 +334,16 @@ async function quote(s, methodId, to = {}, { subtotal, weight }) {
   const w = weight || Number(s.defaultWeight || 500);
   let base = Number(m.price || 0), days = m.days || '', info = {}, address = null;
   switch (m.carrier) {
-    case 'pickup': info = { address: m.description }; break;
+    case 'pickup': {
+      // магазины с галочкой «на сайте» — покупатель выбирает, где забрать; иначе — адрес из настроек
+      const stores = await require('../db').warehouse.findMany({ where: { active: true, storeVisible: true }, orderBy: { id: 'asc' } });
+      if (!stores.length) { info = { address: m.description }; break; }
+      const st = stores.find((x) => x.id === Number(to.storeId)) || (stores.length === 1 ? stores[0] : null);
+      if (!st) throw fail('Выберите магазин, где заберёте заказ');
+      info = { storeId: st.id, store: st.name, address: st.address || m.description, hours: st.storeHours || '' };
+      address = [st.name, st.address].filter(Boolean).join(', ');
+      break;
+    }
     case 'courier': case 'custom': case 'pek':
       if (!String(to.address || '').trim()) throw fail('Укажите адрес доставки');
       address = String(to.address).trim(); break;

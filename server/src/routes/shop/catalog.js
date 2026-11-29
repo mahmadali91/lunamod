@@ -19,6 +19,7 @@ const r = express.Router();
 async function stockWhere(s) { return s.warehouseId ? { warehouseId: Number(s.warehouseId) } : {}; }
 const { slugify } = require('../products');
 const { reviewSummary } = require('./community');
+const { reservedMap } = require('../../shop/loyalty');
 const productUrl = (p) => `/product/${p.id}-${p.slug || slugify(p.name) || 'tovar'}`;
 
 const sumStock = (stocks, s) => (stocks || []).filter((x) => !s.warehouseId || x.warehouseId === Number(s.warehouseId)).reduce((a, x) => a + x.quantity, 0);
@@ -109,6 +110,10 @@ r.get('/config', ah(async (req, res) => {
     emailAuth: Boolean(String(s.smtpHost || '').trim() && String(s.smtpFrom || s.smtpUser || '').trim()),
     vapidKey: (await getVapid()).publicKey,
     payments: { cash: s.cashEnabled === '1', tbank: tbankReady(s), sbp: s.sbpEnabled === '1' && tbankReady(s) },
+    bonus: s.bonusEnabled === '1' ? { percent: Number(s.bonusPercent) || 0, maxPayPercent: Number(s.bonusMaxPayPercent) || 0 } : null,
+    promo: (await prisma.promoCode.count({ where: { active: true } })) > 0,
+    stores: (await prisma.warehouse.findMany({ where: { active: true, storeVisible: true }, orderBy: { id: 'asc' }, select: { id: true, name: true, address: true, storeHours: true } }))
+      .map((w) => ({ id: w.id, name: w.name, address: w.address || '', hours: w.storeHours || '' })),
     reviews: s.reviewsEnabled === '1',
     testMode: s.tbankEnabled === '1' && !tbankReady(s), allowBackorder: s.allowBackorder === '1',
     socials: socialLinks(s),
@@ -241,6 +246,27 @@ async function cartInfo(tx, s, lines) {
   }
   return { items, weight, subtotal: round(items.reduce((a, i) => a + i.p.price * i.quantity, 0)) };
 }
+// наличие карточки (по размерам) в магазинах, где можно забрать заказ; за вычетом отложенного под заказы
+r.get('/products/:id(\\d+)/stores', ah(async (req, res) => {
+  const s = await getShopSettings();
+  const stores = await prisma.warehouse.findMany({ where: { active: true, storeVisible: true }, orderBy: { id: 'asc' } });
+  if (!stores.length) return res.json([]);
+  const card = await prisma.product.findUnique({ where: { id: Number(req.params.id) }, select: { id: true, parentId: true } });
+  if (!card) throw new HttpError(404, 'Товар не найден');
+  const cardId = card.parentId || card.id;
+  const variants = await prisma.product.findMany({ where: { OR: [{ id: cardId }, { parentId: cardId }], active: true }, select: { id: true, parentId: true, size: true, sizeRu: true, stocks: { select: { warehouseId: true, quantity: true } } }, orderBy: { id: 'asc' } });
+  const sized = variants.filter((v) => v.parentId); // у карточки с размерами остаток лежит на размерах
+  const list = sized.length ? sized : variants;
+  const def = s.warehouseId ? Number(s.warehouseId) : null;
+  const out = [];
+  for (const w of stores) {
+    const reserved = await reservedMap(prisma, list.map((v) => v.id), { warehouseId: w.id, defaultWarehouseId: def });
+    const sizes = list.map((v) => ({ productId: v.id, size: v.size || '', sizeRu: v.sizeRu || '', qty: Math.max(0, (v.stocks.find((x) => x.warehouseId === w.id)?.quantity || 0) - (reserved.get(v.id) || 0)) }));
+    out.push({ id: w.id, name: w.name, address: w.address || '', hours: w.storeHours || '', sizes, total: sizes.reduce((a, x) => a + x.qty, 0) });
+  }
+  res.json(out);
+}));
+
 const parseLines = (raw) => (raw || []).map((i) => ({ productId: Number(i.productId), quantity: Math.floor(num(i.quantity)) })).filter((i) => i.productId && i.quantity > 0);
 
 // Проверка корзины: что ещё продаётся, актуальные цены и наличие (корзина хранится в браузере и может устареть)

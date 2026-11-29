@@ -88,6 +88,9 @@ export default function Order() {
         </div>
         <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-right text-sm">
           {o.delivery !== 'pickup' && <div className="text-slate-500">Доставка: {o.deliveryPrice ? money(o.deliveryPrice) : 'бесплатно'}</div>}
+          {o.discount > 0 && <div className="text-emerald-700">Промокод {o.promoCode}: −{money(o.discount)}</div>}
+          {o.bonusUsed > 0 && <div className="text-emerald-700">Оплачено баллами: −{money(o.bonusUsed)}</div>}
+          {o.bonusEarned > 0 && <div className="text-slate-500">Начислено баллов: +{o.bonusEarned}</div>}
           <div className="text-lg font-bold">Итого: {money(o.total)}</div>
         </div>
         {o.status === 'new' && o.paymentStatus !== 'paid' && <button onClick={cancel} className="mt-4 text-sm text-slate-500 underline">Отменить заказ</button>}

@@ -5,7 +5,7 @@ const { str, int, HttpError } = require('../util');
 const bool = (v, d = true) => (v === undefined ? d : Boolean(v));
 
 const warehouses = crud('warehouse', {
-  pick: (b) => ({ name: str(b.name), address: str(b.address), note: str(b.note), active: bool(b.active) }),
+  pick: (b) => ({ name: str(b.name), address: str(b.address), note: str(b.note), active: bool(b.active), storeVisible: bool(b.storeVisible, false), storeHours: str(b.storeHours) }),
   orderBy: { id: 'asc' },
   include: { _count: { select: { stocks: true } } },
   beforeDelete: async (id) => {

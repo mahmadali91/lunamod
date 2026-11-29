@@ -56,8 +56,10 @@ async function initPayment(s, order, attempt = 0) {
     DATA: { Phone: '+' + order.phone },
   };
   if (s.tbankReceipt === '1') {
-    const items = order.items.map((i) => ({ Name: i.name.slice(0, 128), Price: kop(i.price), Quantity: i.quantity, Amount: kop(i.price * i.quantity), Tax: s.tbankTax, PaymentMethod: 'full_prepayment', PaymentObject: 'commodity' }));
-    if (order.deliveryPrice > 0) items.push({ Name: 'Доставка', Price: kop(order.deliveryPrice), Quantity: 1, Amount: kop(order.deliveryPrice), Tax: s.tbankTax, PaymentMethod: 'full_prepayment', PaymentObject: 'service' });
+    // скидка по промокоду и баллы уже распределены по позициям: сумма позиций = Amount
+    const { goods, delivery } = require('./loyalty').receiptLines(order);
+    const items = goods.map((i) => ({ Name: i.name.slice(0, 128), Price: i.price, Quantity: i.qty, Amount: i.price * i.qty, Tax: s.tbankTax, PaymentMethod: 'full_prepayment', PaymentObject: 'commodity' }));
+    if (delivery > 0) items.push({ Name: 'Доставка', Price: delivery, Quantity: 1, Amount: delivery, Tax: s.tbankTax, PaymentMethod: 'full_prepayment', PaymentObject: 'service' });
     body.Receipt = { Phone: '+' + order.phone, Taxation: taxationForReceipt(s.tbankTaxation), Items: items };
   }
   body.Token = token(body, s.tbankPassword);

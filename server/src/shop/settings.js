@@ -40,6 +40,8 @@ const DEFAULTS = {
   metrikaId: '', metrikaWebvisor: '1', metrikaEcommerce: '1',
   // СБП (через эквайринг Т-Банка), напоминания покупателям, отзывы
   sbpEnabled: '0', cartReminders: '1', reviewsEnabled: '1',
+  // бонусные баллы: начисление % от суммы выданного заказа, оплата баллами — не больше % от суммы товаров
+  bonusEnabled: '0', bonusPercent: '5', bonusMaxPayPercent: '30', bonusWelcome: '0',
 };
 const SECRET = ['tbankPassword', 'cdekClientSecret', 'yandexToken', 'tgBotToken', 'maxBotToken', 'smtpPass'];
 

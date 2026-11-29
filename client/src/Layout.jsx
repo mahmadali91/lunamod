@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Package, Boxes, ShoppingCart, Receipt, Warehouse, Radio, Users, Tags, Settings, LogOut, Menu, X, ScanBarcode, PackagePlus, HandCoins, FolderTree, BarChart3, ShoppingBag, Globe, MessageCircle, Star, Store, BadgePercent, ChevronDown, BookOpen, CircleHelp,
+  LayoutDashboard, Package, Boxes, ShoppingCart, Receipt, Warehouse, Radio, Users, Tags, Settings, LogOut, Menu, X, ScanBarcode, PackagePlus, HandCoins, FolderTree, BarChart3, ShoppingBag, Globe, MessageCircle, Star, Store, BadgePercent, ChevronDown, BookOpen, CircleHelp, Ticket,
 } from 'lucide-react';
 import { api } from './api';
 import { SettingsCtx, useToast } from './ui';
@@ -25,6 +25,7 @@ const nav = [
     { to: '/customers', icon: Users, label: 'Клиенты', admin: true },
     { to: '/chats', icon: MessageCircle, label: 'Чаты', badge: 'chats' },
     { to: '/reviews', icon: Star, label: 'Отзывы', badge: 'reviews' },
+    { to: '/promo', icon: Ticket, label: 'Промокоды', admin: true },
     { to: '/shop-settings', icon: Globe, label: 'Настройки магазина' },
     { to: '/wildberries', icon: Store, label: 'Wildberries' },
     { to: '/vk', icon: Users, label: 'Сообщества ВК' },

@@ -78,11 +78,15 @@ export default function DeliveryPicker({ items, subtotal, initialAddress, onChan
   const [q, setQ] = useState({ loading: false });
   const seq = useRef(0);
   const m = methods.find((x) => x.id === methodId);
+  // самовывоз из магазинов: если на сайте отмечены магазины — покупатель выбирает, где забрать
+  const stores = config.stores || [];
+  const storePick = m?.carrier === 'pickup' && stores.length > 0;
+  const [storeId, setStoreId] = useState(stores.length === 1 ? stores[0].id : null);
 
   const fixedPrice = (x) => (x.freeFrom > 0 && subtotal >= x.freeFrom ? 0 : x.price);
-  const body = { ...to, ...(city ? { cityCode: city.code, city: city.name } : {}), ...(point ? { pointCode: point.code, pointAddress: point.address } : {}) };
+  const body = { ...to, ...(city ? { cityCode: city.code, city: city.name } : {}), ...(point ? { pointCode: point.code, pointAddress: point.address } : {}), ...(storePick && storeId ? { storeId } : {}) };
   const complete = m && ({
-    none: true, address: to.address?.trim(), cityAddress: to.address?.trim(), pointText: to.point?.trim(),
+    none: !storePick || Boolean(storeId), address: to.address?.trim(), cityAddress: to.address?.trim(), pointText: to.point?.trim(),
     postcode: /^\d{6}$/.test(to.postcode || '') && to.address?.trim(), cdekPoint: city && point, cdekAddress: city && to.address?.trim(), yandexPoint: city && point,
   }[m.needs]);
 
@@ -118,7 +122,19 @@ export default function DeliveryPicker({ items, subtotal, initialAddress, onChan
         })}
       </div>
 
-      {m?.description && m.needs === 'none' && <div className="flex items-start gap-2 rounded-2xl bg-slate-50 p-4 text-sm"><MapPin size={16} className="mt-0.5 shrink-0" />{m.description}</div>}
+      {storePick && (
+        <div className="space-y-2">
+          <div className="text-sm font-medium">Где заберёте заказ</div>
+          {stores.map((st) => (
+            <button type="button" key={st.id} onClick={() => setStoreId(st.id)}
+              className={`flex w-full items-start gap-3 rounded-2xl border-2 p-3.5 text-left text-sm transition ${storeId === st.id ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300'}`}>
+              <MapPin size={16} className="mt-0.5 shrink-0" />
+              <span><span className="font-semibold">{st.name}</span>{st.address && <span className="block text-slate-600">{st.address}</span>}{st.hours && <span className="block text-slate-500">{st.hours}</span>}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!storePick && m?.description && m.needs === 'none' && <div className="flex items-start gap-2 rounded-2xl bg-slate-50 p-4 text-sm"><MapPin size={16} className="mt-0.5 shrink-0" />{m.description}</div>}
       {m?.description && m.needs !== 'none' && <p className="text-sm text-slate-500">{m.description}</p>}
       {(m?.needs === 'cdekPoint' || m?.needs === 'cdekAddress') && <CitySearch value={city} onPick={(c) => { setCity(c); setPoint(null); }} />}
       {m?.needs === 'cdekPoint' && <CdekPoints city={city} value={point} onPick={setPoint} />}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { LogOut, Package, MessageCircle, UserRound, Upload, BadgeCheck, Mail, Loader2, Lock } from 'lucide-react';
+import { LogOut, Package, MessageCircle, UserRound, Upload, BadgeCheck, Mail, Loader2, Lock, Gift } from 'lucide-react';
 import { shopApi, shopToken, fmtPhone } from '../api';
 import { useShop } from '../store';
 import { STATUS, PAY } from './Order';
@@ -41,6 +41,34 @@ function caretAfterDigits(formatted, n) {
 const inputCls = 'h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-slate-900';
 
 // Пароль для входа: задать (если входили по коду) или сменить
+const BONUS_KIND = { earn: 'Начислено', spend: 'Оплата баллами', refund: 'Возврат баллов', cancel: 'Списано', manual: 'Изменено магазином' };
+function BonusBlock() {
+  const { config, auth } = useShop();
+  const [data, setData] = useState(null);
+  const [all, setAll] = useState(false);
+  useEffect(() => { if (config.bonus) shopApi('/me/bonus').then(setData).catch(() => {}); }, [config.bonus, auth.me?.bonusBalance]);
+  if (!config.bonus || !data) return null;
+  const list = all ? data.history : data.history.slice(0, 3);
+  return (
+    <div className="rounded-3xl bg-slate-50 p-5">
+      <h3 className="mb-1 flex items-center gap-2 font-semibold"><Gift size={16} /> Бонусные баллы</h3>
+      <div className="text-3xl font-extrabold">{Math.floor(data.balance)} <span className="text-base font-semibold text-slate-500">б.</span></div>
+      <p className="mt-1 text-xs text-slate-500">1 балл = 1 ₽. Начисляем {config.bonus.percent}% от суммы товаров, когда заказ выдан. Баллами можно оплатить до {config.bonus.maxPayPercent}% заказа.</p>
+      {list.length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-sm">
+          {list.map((t) => (
+            <li key={t.id} className="flex justify-between gap-3">
+              <span className="min-w-0 text-slate-600">{BONUS_KIND[t.kind] || t.kind}{t.note ? ` · ${t.note}` : ''}<span className="block text-xs text-slate-400">{new Date(t.createdAt).toLocaleDateString('ru-RU')}</span></span>
+              <b className={t.amount > 0 ? 'text-emerald-700' : 'text-slate-700'}>{t.amount > 0 ? '+' : ''}{t.amount}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.history.length > 3 && <button onClick={() => setAll(!all)} className="mt-2 text-xs font-medium text-slate-600 underline">{all ? 'Свернуть' : 'Вся история'}</button>}
+    </div>
+  );
+}
+
 function PasswordBlock() {
   const { auth, notify } = useShop();
   const [open, setOpen] = useState(false);
@@ -289,6 +317,7 @@ export default function Account() {
           </form>
 
           <div className="space-y-4">
+            <BonusBlock />
             <PasswordBlock />
             <div className="rounded-3xl bg-slate-50 p-5">
               <h3 className="mb-2 flex items-center gap-2 font-semibold"><Mail size={16} /> Email</h3>

@@ -118,6 +118,34 @@ export default function Customers() {
   );
 }
 
+const BONUS_KIND = { earn: 'начислено за заказ', spend: 'оплата баллами', refund: 'возврат при отмене', cancel: 'списано', manual: 'вручную' };
+function BonusAdmin({ id, balance, history, onChanged }) {
+  const toast = useToast();
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { await api(`/customers/${id}/bonus`, { method: 'POST', body: { amount: Number(amount), note } }); toast('Баллы изменены'); setAmount(''); setNote(''); onChanged(); }
+    catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="rounded-xl bg-slate-50 p-3">
+      <div className="font-medium">Бонусные баллы: <b>{Math.floor(balance)}</b></div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input type="number" className="input w-28" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="+100 / −50" />
+        <input className="input min-w-[180px] flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Причина (видна покупателю)" />
+        <Button variant="secondary" loading={busy} disabled={!Number(amount) || !note.trim()} onClick={save}>Изменить</Button>
+      </div>
+      {history.length > 0 && (
+        <div className="mt-2 space-y-0.5 text-xs text-slate-600">
+          {history.slice(0, 8).map((t) => <div key={t.id}>{fmtDate(t.createdAt)} · <b className={t.amount > 0 ? 'text-emerald-700' : ''}>{t.amount > 0 ? '+' : ''}{t.amount}</b> · {BONUS_KIND[t.kind] || t.kind}{t.note ? ' · ' + t.note : ''}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CustomerCard({ id, onClose, onChanged }) {
   const toast = useToast();
   const [d, setD] = useState(null);
@@ -177,6 +205,7 @@ function CustomerCard({ id, onClose, onChanged }) {
             <div><span className="text-slate-500">Последний вход:</span> {c.lastLogin ? fmtDate(c.lastLogin) : '—'}</div>
             <div><span className="text-slate-500">Адрес:</span> {c.address || '—'}</div>
           </div>
+          <BonusAdmin id={id} balance={c.bonusBalance || 0} history={d.bonusTx || []} onChanged={load} />
           <div>
             <div className="mb-1 font-medium">История номера телефона</div>
             {d.phoneChanges.length === 0 ? <p className="text-slate-400">Без изменений</p> : d.phoneChanges.map((x) => (
