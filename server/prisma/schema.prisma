@@ -288,6 +288,9 @@ model Customer {
   name      String?
   email     String?
   address   String?  @db.Text
+  // вход по паролю (почту подтверждать не обязательно); смена пароля обнуляет прежние входы
+  passwordHash      String?
+  passwordChangedAt DateTime?
   createdAt DateTime @default(now())
   lastLogin DateTime?
   consentAt DateTime? // согласие на обработку персональных данных

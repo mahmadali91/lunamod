@@ -1012,3 +1012,43 @@ test('ВК: вход через VK ID — ссылка с PKCE, чужой state
   assert.equal(k.keys.appId, '1234567'); assert.equal(k.keys.vkid, null);
   assert.equal((await api('/vk/my-groups')).status, 400, 'без входа через VK ID списка сообществ нет');
 });
+
+test('покупатель: регистрация и вход по паролю без подтверждения почты; владелец почты забирает аккаунт по коду', async () => {
+  const IPH = { 'Content-Type': 'application/json', 'X-Forwarded-For': '198.51.100.31' };
+  const sh = async (p, { method = 'GET', body, token: t } = {}) => {
+    const res = await fetch(BASE + '/api/shop' + p, { method, headers: { ...IPH, ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: body && JSON.stringify(body) });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  const em = `pw${Date.now()}@example.ru`;
+  assert.equal((await sh('/auth/register', { method: 'POST', body: { email: em, password: 'secret123', consent: true } })).status, 428, 'регистрация только с капчей');
+  assert.equal((await sh('/auth/register', { method: 'POST', body: { captcha: await cap(), email: em, password: 'short', consent: true } })).status, 400, 'короткий пароль');
+  const reg = await sh('/auth/register', { method: 'POST', body: { captcha: await cap(), email: em, password: 'secret123', name: 'Регина', consent: true } });
+  assert.equal(reg.status, 201, JSON.stringify(reg.data));
+  assert.equal(reg.data.customer.emailVerifiedAt, null, 'почта не подтверждена — и это не мешает');
+  assert.equal(reg.data.customer.passwordHash, undefined, 'хэш пароля не уходит наружу');
+  const me = await sh('/me', { token: reg.data.token });
+  assert.equal(me.status, 200); assert.equal(me.data.hasPassword, true); assert.equal(me.data.passwordHash, undefined);
+  assert.equal((await sh('/auth/register', { method: 'POST', body: { captcha: await cap(), email: em, password: 'other12345', consent: true } })).status, 400, 'email уже занят');
+  assert.equal((await sh('/auth/login', { method: 'POST', body: { email: em, password: 'wrongpass' } })).status, 400, 'неверный пароль');
+  const lg = await sh('/auth/login', { method: 'POST', body: { email: em, password: 'secret123' } });
+  assert.equal(lg.status, 200); assert.ok(lg.data.token);
+  // смена пароля: нужен текущий, выдаётся новый вход, старый перестаёт действовать
+  assert.equal((await sh('/me/password', { method: 'PUT', token: lg.data.token, body: { password: 'newsecret1', current: 'bad' } })).status, 400);
+  await new Promise((r) => setTimeout(r, 2100));
+  const ch = await sh('/me/password', { method: 'PUT', token: lg.data.token, body: { password: 'newsecret1', current: 'secret123' } });
+  assert.equal(ch.status, 200); assert.ok(ch.data.token);
+  assert.equal((await sh('/me', { token: ch.data.token })).status, 200, 'новый вход работает');
+  assert.equal((await sh('/me', { token: reg.data.token })).status, 401, 'старый вход больше не действует');
+  assert.equal((await sh('/auth/login', { method: 'POST', body: { email: em, password: 'newsecret1' } })).status, 200);
+  // владелец почты входит по коду → аккаунт его, пароль сброшен, прежние входы недействительны
+  await new Promise((r) => setTimeout(r, 2100));
+  const rc = await sh('/auth/email/request-code', { method: 'POST', body: { captcha: await cap(), email: em } });
+  const v = await sh('/auth/email/verify', { method: 'POST', body: { email: em, code: rc.data.testCode } });
+  assert.equal(v.status, 200, JSON.stringify(v.data));
+  assert.equal(v.data.customer.id, reg.data.customer.id, 'тот же аккаунт');
+  assert.equal(v.data.passwordReset, true); assert.ok(v.data.customer.emailVerifiedAt);
+  assert.equal((await sh('/me', { token: ch.data.token })).status, 401, 'вход того, кто задавал пароль, сброшен');
+  assert.equal((await sh('/auth/login', { method: 'POST', body: { email: em, password: 'newsecret1' } })).status, 400, 'старый пароль не подходит');
+  const set = await sh('/me/password', { method: 'PUT', token: v.data.token, body: { password: 'ownerpass1' } });
+  assert.equal(set.status, 200, 'после сброса пароль задаётся без текущего');
+});
