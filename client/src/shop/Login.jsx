@@ -99,7 +99,7 @@ export default function LoginModal() {
     <div className="relative">
       <Lock size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-slate-400" />
       <input type={show ? 'text' : 'password'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)}
-        placeholder={mode === 'register' ? 'Придумайте пароль (от 8 символов)' : 'Пароль'} className={inputCls + ' pr-12'} />
+        placeholder={mode === 'register' ? 'Пароль, от 8 символов' : 'Пароль'} className={inputCls + ' pr-12'} />
       <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 p-1 text-slate-400" aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
     </div>
   );
@@ -143,7 +143,7 @@ export default function LoginModal() {
 
         {mode === 'register' && (
           <form onSubmit={register} className="space-y-3">
-            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Как к вам обращаться (необязательно)" className="w-full rounded-2xl border border-slate-300 px-4 py-3.5 text-base outline-none focus:border-slate-900" />
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Имя (необязательно)" className="w-full rounded-2xl border border-slate-300 px-4 py-3.5 text-base outline-none focus:border-slate-900" />
             {emailField}
             {passwordField}
             <p className="text-xs text-slate-500">Кабинет заработает сразу. Подтвердить почту можно позже в профиле — телефон укажете при оформлении заказа.</p>
