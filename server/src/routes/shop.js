@@ -5,7 +5,8 @@ const jwt = require('jsonwebtoken');
 const prisma = require('../db');
 const captcha = require('../captcha');
 const { pushEndpointOk } = require('../notify');
-const { ah, HttpError, nextNumber, num, str, like, articleOf, idOfArticle, fillImages, clientIp } = require('../util');
+const { ah, HttpError, nextNumber, num, str, like, articleOf, idOfArticle, fillImages, clientIp, limiter } = require('../util');
+const bcrypt = require('bcryptjs');
 const { getShopSettings, tbankReady } = require('../shop/settings');
 const tbank = require('../shop/tbank');
 const delivery = require('../shop/delivery');
@@ -29,14 +30,20 @@ const hashCode = (phone, code) => crypto.createHash('sha256').update(`${phone}:$
 const ipOf = clientIp; // адрес клиента без подделки через X-Forwarded-For
 
 function customerAuth(required = true) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const h = req.headers.authorization || '';
     const t = h.startsWith('Bearer ') ? h.slice(7) : null;
     if (t) { try { req.customer = jwt.verify(t, SECRET); } catch { /* недействителен */ } }
-    if (required && !req.customer) return res.status(401).json({ error: 'Войдите по номеру телефона' });
+    // пароль сменили (или сбросили при подтверждении почты владельцем) — прежние входы больше не действуют
+    if (req.customer) {
+      const c = await prisma.customer.findUnique({ where: { id: req.customer.cid }, select: { passwordChangedAt: true } }).catch(() => null);
+      if (c?.passwordChangedAt && (req.customer.iat || 0) * 1000 + 1000 < c.passwordChangedAt.getTime()) req.customer = null;
+    }
+    if (required && !req.customer) return res.status(401).json({ error: 'Войдите в аккаунт' });
     next();
   };
 }
+const customerToken = (c) => jwt.sign({ cid: c.id, phone: c.phone }, SECRET, { expiresIn: '90d' });
 
 // фоновые задачи (напоминания) — заодно при обращениях к магазину: хостинг может «усыплять» сервер без посетителей
 r.use((req, res, next) => { require('../jobs').run(); next(); });
@@ -293,9 +300,10 @@ r.post('/delivery/quote', ah(async (req, res) => {
 }));
 
 r.get('/me', customerAuth(), ah(async (req, res) => {
-  const c = await prisma.customer.findUnique({ where: { id: req.customer.cid } });
+  const c = await prisma.customer.findUnique({ where: { id: req.customer.cid }, omit: { passwordHash: false } });
   if (!c) throw new HttpError(401, 'Войдите заново');
-  res.json(c);
+  const { passwordHash, ...rest } = c;
+  res.json({ ...rest, hasPassword: Boolean(passwordHash) });
 }));
 
 // ---------- заказы ----------
@@ -628,8 +636,9 @@ const emailReady = (s) => process.env.SHOP_TEST_EMAIL_CODE === '1' || Boolean(St
 const code6 = () => String(crypto.randomInt(100000, 1000000));
 
 /** Лимиты на почтовые коды — защита от рассылки по чужим адресам */
-async function emailCodeLimits(email, ip) {
-  const last = await prisma.emailCode.findFirst({ where: { email }, orderBy: { id: 'desc' } });
+/** login: true — код для входа, false — код подтверждения почты в профиле (минутный интервал у них раздельный) */
+async function emailCodeLimits(email, ip, login = true) {
+  const last = await prisma.emailCode.findFirst({ where: { email, customerId: login ? null : { not: null } }, orderBy: { id: 'desc' } });
   if (last && Date.now() - last.createdAt.getTime() < 60e3) throw new HttpError(429, 'Код уже отправлен. Повторите через минуту.');
   const hourAgo = new Date(Date.now() - 3600e3);
   if (await prisma.emailCode.count({ where: { email, createdAt: { gte: hourAgo } } }) >= 5) throw new HttpError(429, 'Слишком много запросов кода. Попробуйте через час.');
@@ -685,18 +694,84 @@ r.post('/auth/email/verify', ah(async (req, res) => {
   // входим ТОЛЬКО в аккаунт, где этот email подтверждён. Неподтверждённый адрес мог вписать в профиль кто угодно:
   // если пускать в такой аккаунт, владелец почты попадёт в чужой аккаунт, а его заказы увидит тот, кто адрес вписал.
   let customer = await prisma.customer.findFirst({ where: { email, emailVerifiedAt: { not: null } }, orderBy: { id: 'asc' } });
-  // согласие проверяем ДО «сжигания» кода, иначе он сгорит и человек не сможет повторить
-  if (!customer && !req.body.consent) throw new HttpError(400, 'Подтвердите согласие на обработку персональных данных');
+  // аккаунт зарегистрирован с паролем, но почта не подтверждена: код пришёл владельцу почты — аккаунт его.
+  // Пароль сбрасываем (его мог задать кто угодно), прежние входы перестают действовать.
+  const reg = customer ? null : await prisma.customer.findFirst({ where: { email, emailVerifiedAt: null, passwordHash: { not: null } }, orderBy: { id: 'asc' } });
+  // согласие проверяем ДО «сжигания» кода, иначе он сгорит и человек не сможет повторить (при регистрации согласие уже дано)
+  if (!customer && !reg && !req.body.consent) throw new HttpError(400, 'Подтвердите согласие на обработку персональных данных');
   await prisma.emailCode.update({ where: { id: rec.id }, data: { used: true } });
-  if (customer) {
+  let passwordReset = false;
+  if (!customer) {
+    if (reg) {
+      await prisma.customer.updateMany({ where: { email, emailVerifiedAt: null, id: { not: reg.id } }, data: { email: null } });
+      customer = await prisma.customer.update({ where: { id: reg.id }, data: { emailVerifiedAt: new Date(), passwordHash: null, passwordChangedAt: new Date(), lastLogin: new Date() } });
+      passwordReset = true;
+    }
+  }
+  if (customer && !passwordReset) {
     customer = await prisma.customer.update({ where: { id: customer.id }, data: { lastLogin: new Date() } });
-  } else {
+  } else if (!customer) {
     // адрес подтвердил его владелец — снимаем его с аккаунтов, где он был вписан без подтверждения
     await prisma.customer.updateMany({ where: { email, emailVerifiedAt: null }, data: { email: null } });
     // регистрация по email: телефон не нужен до оформления заказа
     customer = await prisma.customer.create({ data: { email, emailVerifiedAt: new Date(), name: str(req.body.name), consentAt: new Date(), lastLogin: new Date() } });
   }
-  res.json({ token: jwt.sign({ cid: customer.id, phone: customer.phone }, SECRET, { expiresIn: '90d' }), customer });
+  const hasPassword = Boolean(await prisma.customer.count({ where: { id: customer.id, passwordHash: { not: null } } }));
+  res.json({ token: customerToken(customer), customer: { ...customer, hasPassword }, passwordReset });
+}));
+
+// ---------- регистрация и вход по паролю (почту можно подтвердить потом) ----------
+const loginFails = limiter(15 * 60e3);
+const checkPassword = (p) => {
+  const v = String(p || '');
+  if (v.length < 8) throw new HttpError(400, 'Пароль — не короче 8 символов');
+  if (v.length > 100) throw new HttpError(400, 'Слишком длинный пароль');
+  return v;
+};
+
+r.post('/auth/register', ah(async (req, res) => {
+  if (!captcha.check(req)) return res.status(428).json({ error: 'Подтвердите, что вы не робот', captcha: true });
+  const email = normEmail(req.body.email);
+  const password = checkPassword(req.body.password);
+  if (!req.body.consent) throw new HttpError(400, 'Подтвердите согласие на обработку персональных данных');
+  const taken = await prisma.customer.findFirst({ where: { email, OR: [{ emailVerifiedAt: { not: null } }, { passwordHash: { not: null } }] } });
+  if (taken) throw new HttpError(400, 'Этот email уже зарегистрирован — войдите по паролю или по коду из письма');
+  // адрес, вписанный в чужой профиль без подтверждения, — не довод: снимаем его
+  await prisma.customer.updateMany({ where: { email, emailVerifiedAt: null }, data: { email: null } });
+  const customer = await prisma.customer.create({ data: { email, passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: new Date(Date.now() - 2000), name: str(req.body.name), consentAt: new Date(), lastLogin: new Date() } });
+  // письмо с кодом подтверждения — по возможности; если почта не дошла, кабинет всё равно работает
+  let verifySent = false;
+  try {
+    const s = await getShopSettings();
+    if (emailReady(s)) { await emailCodeLimits(email, ipOf(req), false); await sendEmailCode(s, { id: customer.id }, email, ipOf(req)); verifySent = true; }
+  } catch (e) { console.warn('регистрация: письмо подтверждения не отправлено:', e.message); }
+  res.status(201).json({ token: customerToken(customer), customer: { ...customer, hasPassword: true }, verifySent });
+}));
+
+r.post('/auth/login', ah(async (req, res) => {
+  const email = normEmail(req.body.email);
+  const ip = ipOf(req); const kE = 'e:' + email; const kI = 'i:' + ip;
+  if (loginFails.count(kE) >= 10 || loginFails.count(kI) >= 30) throw new HttpError(429, 'Слишком много неудачных попыток. Попробуйте через 15 минут или войдите по коду из письма.');
+  if (Math.max(loginFails.count(kE), loginFails.count(kI)) >= 3 && !captcha.check(req)) return res.status(428).json({ error: 'Подтвердите, что вы не робот', captcha: true });
+  const c = await prisma.customer.findFirst({ where: { email, passwordHash: { not: null } }, omit: { passwordHash: false }, orderBy: { id: 'asc' } });
+  if (!c || !(await bcrypt.compare(String(req.body.password || ''), c.passwordHash))) {
+    loginFails.hit(kE); loginFails.hit(kI);
+    throw new HttpError(400, c || !(await prisma.customer.count({ where: { email } })) ? 'Неверный email или пароль' : 'У этого аккаунта нет пароля — войдите по коду из письма');
+  }
+  loginFails.reset(kE);
+  const { passwordHash, ...customer } = await prisma.customer.update({ where: { id: c.id }, data: { lastLogin: new Date() }, omit: { passwordHash: false } });
+  res.json({ token: customerToken(customer), customer: { ...customer, hasPassword: true } });
+}));
+
+// задать или сменить пароль в профиле; выдаёт новый вход (прежние на других устройствах перестают действовать)
+r.put('/me/password', customerAuth(), ah(async (req, res) => {
+  const c = await prisma.customer.findUnique({ where: { id: req.customer.cid }, omit: { passwordHash: false } });
+  if (!c) throw new HttpError(401, 'Войдите заново');
+  const password = checkPassword(req.body.password);
+  if (c.passwordHash && !(await bcrypt.compare(String(req.body.current || ''), c.passwordHash))) throw new HttpError(400, 'Текущий пароль указан неверно');
+  const changedAt = new Date(Date.now() - 2000); // токен ниже выдаётся в ту же секунду — он должен остаться действительным
+  const { passwordHash, ...customer } = await prisma.customer.update({ where: { id: c.id }, data: { passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: changedAt }, omit: { passwordHash: false } });
+  res.json({ token: customerToken(customer), customer: { ...customer, hasPassword: true } });
 }));
 
 // Профиль: расширенные поля

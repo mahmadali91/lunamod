@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { LogOut, Package, MessageCircle, UserRound, Upload, BadgeCheck, Mail, Loader2 } from 'lucide-react';
+import { LogOut, Package, MessageCircle, UserRound, Upload, BadgeCheck, Mail, Loader2, Lock } from 'lucide-react';
 import { shopApi, shopToken, fmtPhone } from '../api';
 import { useShop } from '../store';
 import { STATUS, PAY } from './Order';
@@ -39,6 +39,45 @@ function caretAfterDigits(formatted, n) {
 }
 
 const inputCls = 'h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-slate-900';
+
+// Пароль для входа: задать (если входили по коду) или сменить
+function PasswordBlock() {
+  const { auth, notify } = useShop();
+  const [open, setOpen] = useState(false);
+  const [cur, setCur] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const has = Boolean(auth.me?.hasPassword);
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      const r = await shopApi('/me/password', { method: 'PUT', body: { password: pw, current: cur } });
+      auth.login(r.token, r.customer);
+      setOpen(false); setCur(''); setPw('');
+      notify(has ? 'Пароль изменён' : 'Пароль задан — теперь можно входить по email и паролю');
+    } catch (err) { notify(err.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="rounded-3xl bg-slate-50 p-5">
+      <h3 className="mb-2 flex items-center gap-2 font-semibold"><Lock size={16} /> Пароль</h3>
+      {!open ? (
+        <>
+          <p className="text-sm text-slate-600">{has ? 'Вход по email и паролю включён.' : 'Пароль не задан — сейчас вход только по коду из письма.'}</p>
+          <button type="button" onClick={() => setOpen(true)} className="mt-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm">{has ? 'Сменить пароль' : 'Задать пароль'}</button>
+        </>
+      ) : (
+        <form onSubmit={save} className="space-y-2">
+          {has && <input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} placeholder="Текущий пароль" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900" />}
+          <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Новый пароль (от 8 символов)" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900" />
+          <div className="flex gap-2">
+            <button disabled={busy || pw.length < 8 || (has && !cur)} className="rounded-full bg-slate-900 px-4 py-1.5 text-sm text-white disabled:opacity-40">{busy ? 'Сохраняем…' : 'Сохранить'}</button>
+            <button type="button" onClick={() => setOpen(false)} className="text-sm text-slate-500 underline">Отмена</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
 
 export default function Account() {
   const { auth, money, notify, config } = useShop();
@@ -250,8 +289,10 @@ export default function Account() {
           </form>
 
           <div className="space-y-4">
+            <PasswordBlock />
             <div className="rounded-3xl bg-slate-50 p-5">
               <h3 className="mb-2 flex items-center gap-2 font-semibold"><Mail size={16} /> Email</h3>
+              {!emailVerified && auth.me.email && !emailStep && <p className="mb-2 text-xs text-amber-700">Почта {auth.me.email} не подтверждена. Кабинет работает и без этого — подтвердить можно в любое время, это нужно для входа по коду, если забудете пароль.</p>}
               {emailVerified && !emailStep && <p className="flex items-center gap-1.5 text-sm text-emerald-700"><BadgeCheck size={16} /> {auth.me.email} подтверждён</p>}
               {!emailStep ? (
                 emailVerified && !emailEdit ? (
