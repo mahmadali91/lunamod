@@ -1034,14 +1034,12 @@ test('покупатель: регистрация и вход по паролю
   assert.equal(lg.status, 200); assert.ok(lg.data.token);
   // смена пароля: нужен текущий, выдаётся новый вход, старый перестаёт действовать
   assert.equal((await sh('/me/password', { method: 'PUT', token: lg.data.token, body: { password: 'newsecret1', current: 'bad' } })).status, 400);
-  await new Promise((r) => setTimeout(r, 2100));
   const ch = await sh('/me/password', { method: 'PUT', token: lg.data.token, body: { password: 'newsecret1', current: 'secret123' } });
   assert.equal(ch.status, 200); assert.ok(ch.data.token);
   assert.equal((await sh('/me', { token: ch.data.token })).status, 200, 'новый вход работает');
   assert.equal((await sh('/me', { token: reg.data.token })).status, 401, 'старый вход больше не действует');
   assert.equal((await sh('/auth/login', { method: 'POST', body: { email: em, password: 'newsecret1' } })).status, 200);
   // владелец почты входит по коду → аккаунт его, пароль сброшен, прежние входы недействительны
-  await new Promise((r) => setTimeout(r, 2100));
   const rc = await sh('/auth/email/request-code', { method: 'POST', body: { captcha: await cap(), email: em } });
   const v = await sh('/auth/email/verify', { method: 'POST', body: { email: em, code: rc.data.testCode } });
   assert.equal(v.status, 200, JSON.stringify(v.data));

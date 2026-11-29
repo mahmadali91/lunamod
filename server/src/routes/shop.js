@@ -37,13 +37,14 @@ function customerAuth(required = true) {
     // пароль сменили (или сбросили при подтверждении почты владельцем) — прежние входы больше не действуют
     if (req.customer) {
       const c = await prisma.customer.findUnique({ where: { id: req.customer.cid }, select: { passwordChangedAt: true } }).catch(() => null);
-      if (c?.passwordChangedAt && (req.customer.iat || 0) * 1000 + 1000 < c.passwordChangedAt.getTime()) req.customer = null;
+      // во входе записана «версия пароля» (время его установки); не совпала — вход выдан до смены/сброса пароля
+      if (c?.passwordChangedAt && req.customer.pv !== c.passwordChangedAt.getTime()) req.customer = null;
     }
     if (required && !req.customer) return res.status(401).json({ error: 'Войдите в аккаунт' });
     next();
   };
 }
-const customerToken = (c) => jwt.sign({ cid: c.id, phone: c.phone }, SECRET, { expiresIn: '90d' });
+const customerToken = (c) => jwt.sign({ cid: c.id, phone: c.phone, pv: c.passwordChangedAt ? new Date(c.passwordChangedAt).getTime() : undefined }, SECRET, { expiresIn: '90d' });
 
 // фоновые задачи (напоминания) — заодно при обращениях к магазину: хостинг может «усыплять» сервер без посетителей
 r.use((req, res, next) => { require('../jobs').run(); next(); });
@@ -738,7 +739,7 @@ r.post('/auth/register', ah(async (req, res) => {
   if (taken) throw new HttpError(400, 'Этот email уже зарегистрирован — войдите по паролю или по коду из письма');
   // адрес, вписанный в чужой профиль без подтверждения, — не довод: снимаем его
   await prisma.customer.updateMany({ where: { email, emailVerifiedAt: null }, data: { email: null } });
-  const customer = await prisma.customer.create({ data: { email, passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: new Date(Date.now() - 2000), name: str(req.body.name), consentAt: new Date(), lastLogin: new Date() } });
+  const customer = await prisma.customer.create({ data: { email, passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: new Date(), name: str(req.body.name), consentAt: new Date(), lastLogin: new Date() } });
   // письмо с кодом подтверждения — по возможности; если почта не дошла, кабинет всё равно работает
   let verifySent = false;
   try {
@@ -769,7 +770,7 @@ r.put('/me/password', customerAuth(), ah(async (req, res) => {
   if (!c) throw new HttpError(401, 'Войдите заново');
   const password = checkPassword(req.body.password);
   if (c.passwordHash && !(await bcrypt.compare(String(req.body.current || ''), c.passwordHash))) throw new HttpError(400, 'Текущий пароль указан неверно');
-  const changedAt = new Date(Date.now() - 2000); // токен ниже выдаётся в ту же секунду — он должен остаться действительным
+  const changedAt = new Date();
   const { passwordHash, ...customer } = await prisma.customer.update({ where: { id: c.id }, data: { passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: changedAt }, omit: { passwordHash: false } });
   res.json({ token: customerToken(customer), customer: { ...customer, hasPassword: true } });
 }));
