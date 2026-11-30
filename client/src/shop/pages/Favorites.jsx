@@ -17,7 +17,7 @@ export default function Favorites() {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mx-auto max-w-7xl px-4 pt-8">
-      <h1 className="mb-2 text-3xl font-bold tracking-tight">Избранное</h1>
+      <h1 className="mb-2 text-3xl font-semibold tracking-tight">Избранное</h1>
       {!auth.me && fav.count > 0 && <p className="mb-6 text-sm text-slate-500">Сохранено в этом браузере. <button onClick={() => setLoginOpen({ then: () => {} })} className="underline">Войдите</button>, чтобы избранное было доступно на любом устройстве.</p>}
       {items === null ? <div className="py-20 text-center text-slate-400">Загрузка…</div> : items.length === 0 ? (
         <div className="py-20 text-center">

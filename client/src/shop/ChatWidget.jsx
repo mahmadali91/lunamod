@@ -90,7 +90,7 @@ export default function ChatWidget() {
       {!open && (
         <button onClick={() => setOpen(true)} aria-label="Чат с магазином" className="fixed right-4 bottom-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-xl hover:bg-slate-800">
           <MessageCircle size={26} />
-          {unread > 0 && <span className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white">{unread}</span>}
+          {unread > 0 && <span className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-semibold text-white">{unread}</span>}
         </button>
       )}
       {open && (
@@ -123,7 +123,7 @@ export default function ChatWidget() {
                         {m.image && <img src={m.image} alt="Фото в чате" onClick={() => setZoom(m.image)} className="mb-1 max-h-60 cursor-zoom-in rounded-xl" />}
                         {m.audio && <VoicePlayer src={m.audio} duration={m.duration} dark={mine} />}
                         {m.text && <div className="whitespace-pre-wrap break-words">{m.text}</div>}
-                        <div className="mt-1 text-[10px] text-slate-400">{timeOf(m.createdAt)}</div>
+                        <div className="mt-1 text-[11px] text-slate-400">{timeOf(m.createdAt)}</div>
                       </div>
                     </div>
                   );
@@ -131,8 +131,8 @@ export default function ChatWidget() {
               </div>
               {askPush && (
                 <div className="flex items-center gap-2 border-t border-slate-100 bg-indigo-50 px-4 py-2 text-xs">
-                  <BellRing size={16} className="shrink-0 text-indigo-600" /><span className="flex-1">Сообщить вам, когда магазин ответит?</span>
-                  <button className="font-semibold text-indigo-700" onClick={async () => { setAskPush(false); await subscribePush(config.vapidKey).catch(() => {}); }}>Да</button>
+                  <BellRing size={16} className="shrink-0 text-slate-900" /><span className="flex-1">Сообщить вам, когда магазин ответит?</span>
+                  <button className="font-semibold text-slate-900 underline underline-offset-4" onClick={async () => { setAskPush(false); await subscribePush(config.vapidKey).catch(() => {}); }}>Да</button>
                   <button className="text-slate-500" onClick={() => setAskPush(false)}>Нет</button>
                 </div>
               )}

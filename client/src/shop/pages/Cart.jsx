@@ -12,7 +12,7 @@ export default function Cart() {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">
         <ShoppingBag size={48} className="mx-auto text-slate-300" />
-        <h1 className="mt-4 text-2xl font-bold">Корзина пуста</h1>
+        <h1 className="mt-4 text-2xl font-semibold">Корзина пуста</h1>
         <p className="mt-2 text-slate-500">Добавьте товары из каталога</p>
         <Link to="/" className="mt-6 inline-block rounded-full bg-slate-900 px-6 py-3 font-semibold text-white">В каталог</Link>
       </div>
@@ -20,7 +20,7 @@ export default function Cart() {
   }
   return (
     <div className="mx-auto max-w-5xl px-4 pt-8">
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">Корзина</h1>
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Корзина</h1>
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="divide-y divide-slate-100 lg:col-span-2">
           {cart.items.map((i) => (
@@ -45,7 +45,7 @@ export default function Cart() {
         </div>
         <div className="h-fit rounded-3xl bg-slate-50 p-6 lg:sticky lg:top-24">
           <div className="flex justify-between text-slate-600"><span>Товары ({cart.count})</span><span>{money(cart.total)}</span></div>
-          <div className="mt-4 flex justify-between border-t border-slate-200 pt-4 text-lg font-bold"><span>Итого</span><span>{money(cart.total)}</span></div>
+          <div className="mt-4 flex justify-between border-t border-slate-200 pt-4 text-lg font-semibold"><span>Итого</span><span>{money(cart.total)}</span></div>
           <p className="mt-1 text-xs text-slate-500">Стоимость доставки — на следующем шаге</p>
           <button onClick={() => auth.require(() => navigate('/checkout'))} className="mt-6 w-full rounded-full bg-slate-900 py-3.5 font-semibold text-white hover:bg-slate-800">Оформить заказ</button>
         </div>

@@ -93,7 +93,7 @@ export default function Catalog() {
 
   const categoriesUi = (
     <div className="space-y-0.5">
-      <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Категории</div>
+      <div className="mb-2 text-sm font-medium text-slate-500">Категории</div>
       <button onClick={() => set('category', '')} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${!category ? 'bg-slate-900 font-medium text-white' : 'hover:bg-slate-100'}`}>Все товары</button>
       {cats.map((c) => (
         <button key={c.id} onClick={() => set('category', String(c.id))} className={`flex w-full justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${String(c.id) === category ? 'bg-slate-900 font-medium text-white' : 'hover:bg-slate-100'}`}>
@@ -106,7 +106,7 @@ export default function Catalog() {
   const filtersUi = (mobile) => (
     <div className="flex flex-col gap-6">
       <div className={mobile ? 'order-last' : ''}>
-        <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Категории</div>
+        <div className="mb-2 text-sm font-medium text-slate-500">Категории</div>
         <div className="space-y-0.5">
           <button onClick={() => set('category', '')} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${!category ? 'bg-slate-900 font-medium text-white' : 'hover:bg-slate-100'}`}>Все товары</button>
           {cats.map((c) => (
@@ -118,13 +118,13 @@ export default function Catalog() {
       </div>
       {facets?.sizes.length > 0 && (
         <div>
-          <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Размер</div>
+          <div className="mb-2 text-sm font-medium text-slate-500">Размер</div>
           <div className="flex flex-wrap gap-1.5">{facets.sizes.map(({ v }) => <Chip key={v} on={multi('sizes').includes(v)} onClick={() => toggle('sizes', v)}>{v}</Chip>)}</div>
         </div>
       )}
       {facets?.colors.length > 0 && (
         <div>
-          <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Цвет</div>
+          <div className="mb-2 text-sm font-medium text-slate-500">Цвет</div>
           <div className="flex flex-wrap gap-1.5">{facets.colors.map(({ v }) => (
             <Chip key={v} on={multi('colors').includes(v)} onClick={() => toggle('colors', v)}>
               <span className="flex items-center gap-1.5">{colorHex(v) && <span className="h-3.5 w-3.5 rounded-full ring-1 ring-slate-300" style={{ background: colorHex(v) }} />}{v}</span>
@@ -134,13 +134,13 @@ export default function Catalog() {
       )}
       {facets?.brands.length > 0 && (
         <div>
-          <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Бренд</div>
+          <div className="mb-2 text-sm font-medium text-slate-500">Бренд</div>
           <div className="flex flex-wrap gap-1.5">{facets.brands.map(({ v }) => <Chip key={v} on={multi('brands').includes(v)} onClick={() => toggle('brands', v)}>{v}</Chip>)}</div>
         </div>
       )}
       {facets?.price && (
         <div>
-          <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Цена, ₽</div>
+          <div className="mb-2 text-sm font-medium text-slate-500">Цена, ₽</div>
           <div className="flex items-center gap-2">
             <input type="number" inputMode="numeric" min="0" defaultValue={params.get('min') || ''} key={'min' + params.get('min')} placeholder={`от ${facets.price.min}`} onBlur={(e) => set('min', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && set('min', e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900" />
             <span className="text-slate-400">—</span>
@@ -166,7 +166,7 @@ export default function Catalog() {
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2.5 sm:mb-5">
         {/* на телефоне количество под заголовком — длинное название категории не обрезается до «Катал…» */}
         <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2 lg:flex-none">
-          <h1 className="line-clamp-2 text-xl leading-tight font-bold tracking-tight sm:truncate sm:text-3xl">{title}</h1>
+          <h1 className="line-clamp-2 text-xl leading-tight font-semibold tracking-tight sm:truncate sm:text-3xl">{title}</h1>
           {data && <span className="shrink-0 text-xs whitespace-nowrap text-slate-500 sm:text-sm">{data.total} {plural(data.total, 'товар', 'товара', 'товаров')}</span>}
         </div>
         <select value={sort} onChange={(e) => set('sort', e.target.value)} aria-label="Сортировка" className="max-w-[45%] shrink-0 rounded-full border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] outline-none sm:text-sm lg:order-last lg:max-w-none sm:px-3.5 sm:py-2">
