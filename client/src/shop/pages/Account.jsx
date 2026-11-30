@@ -52,7 +52,7 @@ function BonusBlock() {
   return (
     <div className="rounded-3xl bg-slate-50 p-5">
       <h3 className="mb-1 flex items-center gap-2 font-semibold"><Gift size={16} /> Бонусные баллы</h3>
-      <div className="text-3xl font-extrabold">{Math.floor(data.balance)} <span className="text-base font-semibold text-slate-500">б.</span></div>
+      <div className="text-3xl font-semibold">{Math.floor(data.balance)} <span className="text-base font-semibold text-slate-500">б.</span></div>
       <p className="mt-1 text-xs text-slate-500">1 балл = 1 ₽. Начисляем {config.bonus.percent}% от суммы товаров, когда заказ выдан. Баллами можно оплатить до {config.bonus.maxPayPercent}% заказа.</p>
       {list.length > 0 && (
         <ul className="mt-3 space-y-1.5 text-sm">
@@ -217,7 +217,7 @@ export default function Account() {
             {auth.me.avatar ? <Img src={auth.me.avatar} icon={20} /> : <div className="flex h-full items-center justify-center text-slate-300"><UserRound size={24} /></div>}
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Личный кабинет</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Личный кабинет</h1>
             <p className="text-sm text-slate-500">{auth.me.name || 'Покупатель'} · {fmtPhone(auth.me.phone) || 'телефон не указан'}</p>
           </div>
         </div>
@@ -266,7 +266,7 @@ export default function Account() {
                   {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
                   {m.image && <img src={m.image} alt="" className="mt-1 max-h-52 rounded-xl" />}
                   {m.audio && <audio controls src={m.audio} className="mt-1 h-9" />}
-                  <div className={`mt-1 text-[10px] ${m.sender === 'customer' ? 'text-slate-300' : 'text-slate-400'}`}>{new Date(m.createdAt).toLocaleString('ru-RU')}</div>
+                  <div className={`mt-1 text-[11px] ${m.sender === 'customer' ? 'text-slate-300' : 'text-slate-400'}`}>{new Date(m.createdAt).toLocaleString('ru-RU')}</div>
                 </div>
               ))}
             </div>

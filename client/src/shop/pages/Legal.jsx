@@ -25,7 +25,7 @@ export default function Legal() {
       </div>
       {doc === 'requisites' ? (
         <>
-          <h1 className="text-3xl font-bold tracking-tight">Реквизиты продавца</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Реквизиты продавца</h1>
           <dl className="mt-6 divide-y divide-slate-100 border-y border-slate-100">
             {[['Продавец', config.seller.name], ['ИНН', config.seller.inn], ['ОГРН / ОГРНИП', config.seller.ogrn], ['Адрес', config.seller.address], ['Email', config.seller.email], ['Телефон', config.seller.phone]].filter(([, v]) => v).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
@@ -34,7 +34,7 @@ export default function Legal() {
         </>
       ) : d === null ? <div className="text-slate-400">Загрузка…</div> : d === false ? <div>Документ не найден</div> : (
         <>
-          <h1 className="text-3xl font-bold tracking-tight">{d.title}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{d.title}</h1>
           <div className="mt-4"><Text text={d.text} /></div>
         </>
       )}

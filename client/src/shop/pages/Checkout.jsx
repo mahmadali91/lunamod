@@ -69,7 +69,7 @@ export default function Checkout() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-5xl px-4 pt-8">
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">Оформление заказа</h1>
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Оформление заказа</h1>
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
           <section>
@@ -130,7 +130,7 @@ export default function Checkout() {
                 <span className="block text-xs text-slate-500">На счёте {balance} б. · можно оплатить до {bonusCfg.maxPayPercent}% товаров · за этот заказ начислим ~{Math.floor((goodsAfter - bonus) * bonusCfg.percent / 100)} б.</span></span>
             </label>
           )}
-          <div className="mt-3 flex justify-between text-lg font-bold"><span>Итого</span><span>{money(total)}</span></div>
+          <div className="mt-3 flex justify-between text-lg font-semibold"><span>Итого</span><span>{money(total)}</span></div>
           <label className="mt-4 flex items-start gap-2.5 text-xs text-slate-600">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-slate-900" />
             <span>Согласен с <Link to="/legal/offer" target="_blank" className="underline">условиями продажи</Link> и <Link to="/legal/returns" target="_blank" className="underline">условиями возврата</Link></span>

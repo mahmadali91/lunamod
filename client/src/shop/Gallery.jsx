@@ -48,7 +48,7 @@ export default function Gallery({ media, alt }) {
           <button onClick={() => go(-1)} className="absolute top-1/2 left-3 hidden -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow sm:block" aria-label="Предыдущее фото"><ChevronLeft /></button>
           <button onClick={() => go(1)} className="absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow sm:block" aria-label="Следующее фото"><ChevronRight /></button>
           {n <= 8
-            ? <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-1.5 lg:hidden">{media.map((_, k) => <span key={k} className={`h-1.5 rounded-full shadow transition-all ${k === i ? 'w-5 bg-white' : 'w-1.5 bg-white/60'}`} />)}</div>
+            ? <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-1.5 lg:hidden">{media.map((_, k) => <span key={k} className={`h-1.5 rounded-full shadow transition-colors ${k === i ? 'w-5 bg-white' : 'w-1.5 bg-white/60'}`} />)}</div>
             : <div className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white lg:hidden">{i + 1} / {n}</div>}
         </>}
       </div>

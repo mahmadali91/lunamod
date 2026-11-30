@@ -120,7 +120,7 @@ export default function LoginModal() {
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center" onMouseDown={close}>
       <div className="w-full max-w-sm rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold">{title}</h2>
+          <h2 className="text-xl font-semibold">{title}</h2>
           <button onClick={close} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Закрыть"><X size={20} /></button>
         </div>
 

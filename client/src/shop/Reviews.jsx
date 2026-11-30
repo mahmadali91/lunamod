@@ -55,7 +55,7 @@ function Form({ product, onDone }) {
       <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={3000} rows={4} placeholder="Расскажите о товаре: качество, посадка, цвет…" className="w-full rounded-2xl border border-slate-300 bg-white p-3 text-sm outline-none focus:border-slate-900" />
       <div className="flex flex-wrap items-center gap-2">
         {files.map((f, i) => <div key={i} className="relative h-16 w-16 overflow-hidden rounded-xl"><img src={URL.createObjectURL(f)} alt="" className="h-full w-full object-cover" /><button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute top-0.5 right-0.5 rounded-full bg-black/60 p-0.5 text-white" aria-label="Убрать фото"><X size={12} /></button></div>)}
-        {files.length < 5 && <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-[10px] text-slate-500"><Camera size={18} />Фото<input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple hidden onChange={(e) => { setFiles([...files, ...e.target.files].slice(0, 5)); e.target.value = ''; }} /></label>}
+        {files.length < 5 && <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-[11px] text-slate-500"><Camera size={18} />Фото<input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple hidden onChange={(e) => { setFiles([...files, ...e.target.files].slice(0, 5)); e.target.value = ''; }} /></label>}
       </div>
       <button disabled={busy} className="flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}Отправить отзыв</button>
     </form>
@@ -72,7 +72,7 @@ export default function Reviews({ product }) {
     <section id="reviews" className="scroll-mt-24 pt-16">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Отзывы {r.count > 0 && <span className="text-slate-400">{r.count}</span>}</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">Отзывы {r.count > 0 && <span className="text-slate-400">{r.count}</span>}</h2>
           {r.count > 0 && <div className="mt-1 flex items-center gap-2"><Stars value={r.avg} size={20} /><b className="text-lg">{r.avg}</b><span className="text-sm text-slate-500">из 5</span></div>}
         </div>
         {!sent && !form && <button onClick={() => auth.require(() => setForm(true))} className="rounded-full border border-slate-900 px-5 py-2.5 text-sm font-semibold hover:bg-slate-900 hover:text-white">Написать отзыв</button>}

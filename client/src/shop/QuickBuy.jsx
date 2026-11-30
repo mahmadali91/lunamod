@@ -29,7 +29,7 @@ export default function QuickBuy({ card, onClose }) {
     <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/50 sm:items-center" onMouseDown={onClose}>
       <div role="dialog" aria-label="Выберите размер" className="relative w-full max-w-lg rounded-t-2xl bg-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-3xl sm:p-6" onMouseDown={(e) => e.stopPropagation()}>
         <button onClick={onClose} className="absolute top-3 right-3 rounded-full p-1.5 sm:top-4 sm:right-4 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Закрыть"><X size={20} /></button>
-        <h2 className="pr-8 text-lg font-bold sm:text-2xl">Выберите размер</h2>
+        <h2 className="pr-8 text-lg font-semibold sm:text-2xl">Выберите размер</h2>
         {!p ? <div className="flex h-24 items-center justify-center"><Loader2 className="animate-spin text-slate-400" /></div> : (
           <>
             <div className="truncate text-xs text-slate-500 sm:mt-1 sm:text-sm">{p.name}{p.color && !p.name.toLowerCase().includes(p.color.toLowerCase()) ? ` · ${p.color}` : ''}</div>
@@ -47,8 +47,8 @@ export default function QuickBuy({ card, onClose }) {
                   <button key={x.id} onClick={() => pick(x)} aria-pressed={sel === x.id} title={x.inStock ? `${money(x.price)}${x.stock <= 3 ? ` · осталось ${x.stock}` : ''}` : 'Нет в наличии'}
                     className={`relative min-w-[3.25rem] rounded-xl border-2 px-2.5 py-1 text-center sm:min-w-[4.5rem] sm:rounded-2xl sm:px-3 sm:py-2 transition ${sel === x.id ? 'border-slate-900' : 'border-slate-200 hover:border-slate-400'} ${x.inStock ? '' : 'text-slate-400'}`}>
                     <span className={`block text-base leading-tight sm:text-lg ${x.inStock ? '' : 'line-through'}`}>{x.size || 'Единый'}</span>
-                    {x.sizeRu && <span className="block text-[10px] text-slate-400 sm:text-xs">{x.sizeRu}</span>}
-                    {n > 0 && <span className="absolute -top-2 -right-2 flex h-5 min-w-5 sm:h-6 sm:min-w-6 items-center justify-center rounded-full bg-amber-400 px-1 text-xs font-bold text-slate-900">{n}</span>}
+                    {x.sizeRu && <span className="block text-[11px] text-slate-400 sm:text-xs">{x.sizeRu}</span>}
+                    {n > 0 && <span className="absolute -top-2 -right-2 flex h-5 min-w-5 sm:h-6 sm:min-w-6 items-center justify-center rounded-full bg-amber-400 px-1 text-xs font-semibold text-slate-900">{n}</span>}
                   </button>
                 );
               })}

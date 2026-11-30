@@ -19,7 +19,7 @@ export default function RecentlyViewed({ exclude }) {
   if (!items.length) return null;
   return (
     <section className="mt-16">
-      <h2 className="mb-6 text-2xl font-bold">Вы недавно смотрели</h2>
+      <h2 className="mb-6 text-2xl font-semibold">Вы недавно смотрели</h2>
       <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2">{items.map((p) => <div key={p.id} className="w-40 shrink-0 snap-start sm:w-48"><ProductCard p={p} /></div>)}</div>
     </section>
   );

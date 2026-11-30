@@ -34,7 +34,7 @@ export default function Order() {
   }, [o]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!auth.me) return <Navigate to="/" replace />;
-  if (o === false) return <div className="py-24 text-center"><h1 className="text-2xl font-bold">Заказ не найден</h1><Link to="/account" className="mt-4 inline-block underline">Мои заказы</Link></div>;
+  if (o === false) return <div className="py-24 text-center"><h1 className="text-2xl font-semibold">Заказ не найден</h1><Link to="/account" className="mt-4 inline-block underline">Мои заказы</Link></div>;
   if (!o) return <div className="py-24 text-center text-slate-400">Загрузка…</div>;
 
   const pay = async () => {
@@ -53,14 +53,14 @@ export default function Order() {
       ) : params.get('testpay') && needPay && config.testMode ? (
         <div className="mb-6 rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50 p-6 text-center">
           <CreditCard className="mx-auto text-amber-600" size={36} />
-          <h2 className="mt-2 text-xl font-bold">Тестовая оплата</h2>
+          <h2 className="mt-2 text-xl font-semibold">Тестовая оплата</h2>
           <p className="mt-1 text-sm text-amber-900">Ключи Т-Банка ещё не подключены — эта страница заменяет платёжную форму банка. Деньги не списываются.</p>
           <button onClick={testPay} disabled={busy} className="mt-4 rounded-full bg-slate-900 px-6 py-3 font-semibold text-white">Оплатить {money(o.total)} (тест)</button>
         </div>
       ) : (
         <div className="mb-6 rounded-3xl bg-slate-50 p-6 text-center">
           {o.status === 'cancelled' ? <XCircle className="mx-auto text-slate-400" size={44} /> : o.paymentStatus === 'paid' || o.paymentMethod === 'cash' ? <CheckCircle2 className="mx-auto text-emerald-500" size={44} /> : <Clock className="mx-auto text-amber-500" size={44} />}
-          <h1 className="mt-3 text-2xl font-bold">{params.get('new') || params.get('paid') ? 'Спасибо за заказ!' : `Заказ ${o.number}`}</h1>
+          <h1 className="mt-3 text-2xl font-semibold">{params.get('new') || params.get('paid') ? 'Спасибо за заказ!' : `Заказ ${o.number}`}</h1>
           <p className="mt-1 text-slate-600">
             {o.status === 'cancelled' ? 'Заказ отменён' : o.paymentStatus === 'paid' ? `Заказ ${o.number} оплачен. Мы свяжемся с вами для подтверждения.` : o.paymentMethod === 'cash' ? `Номер заказа ${o.number}. Оплата при получении — мы позвоним для подтверждения.` : params.get('failed') ? 'Оплата не прошла. Попробуйте ещё раз.' : 'Ожидаем оплату'}
           </p>
@@ -91,7 +91,7 @@ export default function Order() {
           {o.discount > 0 && <div className="text-emerald-700">Промокод {o.promoCode}: −{money(o.discount)}</div>}
           {o.bonusUsed > 0 && <div className="text-emerald-700">Оплачено баллами: −{money(o.bonusUsed)}</div>}
           {o.bonusEarned > 0 && <div className="text-slate-500">Начислено баллов: +{o.bonusEarned}</div>}
-          <div className="text-lg font-bold">Итого: {money(o.total)}</div>
+          <div className="text-lg font-semibold">Итого: {money(o.total)}</div>
         </div>
         {o.status === 'new' && o.paymentStatus !== 'paid' && <button onClick={cancel} className="mt-4 text-sm text-slate-500 underline">Отменить заказ</button>}
       </div>

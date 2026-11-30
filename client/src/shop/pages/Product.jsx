@@ -51,7 +51,7 @@ function Shelf({ title, items }) {
   if (!items?.length) return null;
   return (
     <section className="pt-16">
-      <h2 className="mb-5 text-2xl font-bold tracking-tight">{title}</h2>
+      <h2 className="mb-5 text-2xl font-semibold tracking-tight">{title}</h2>
       <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
         {items.slice(0, 8).map((x) => <div key={x.id} className="w-44 shrink-0 snap-start md:w-auto"><ProductCard p={x} /></div>)}
       </div>
@@ -63,7 +63,7 @@ function SizeChart({ chart, onClose }) {
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center" onMouseDown={onClose}>
       <div role="dialog" aria-label="Таблица размеров" className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 sm:max-w-2xl sm:rounded-3xl" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-bold">Таблица размеров</h2><button onClick={onClose} aria-label="Закрыть"><X /></button></div>
+        <div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Таблица размеров</h2><button onClick={onClose} aria-label="Закрыть"><X /></button></div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr>{chart.head.map((h, i) => <th key={i} className="border-b border-slate-200 px-3 py-2 text-left font-semibold whitespace-nowrap">{h}</th>)}</tr></thead>
@@ -108,7 +108,7 @@ export default function Product() {
   const [allAttrs, setAllAttrs] = useState(false);
   const [fullDesc, setFullDesc] = useState(false);
 
-  if (err) return <div className="py-24 text-center"><h1 className="text-2xl font-bold">{err}</h1><Link to="/" className="mt-4 inline-block underline">В каталог</Link></div>;
+  if (err) return <div className="py-24 text-center"><h1 className="text-2xl font-semibold">{err}</h1><Link to="/" className="mt-4 inline-block underline">В каталог</Link></div>;
   if (!p) return <div className="py-24 text-center text-slate-400">Загрузка…</div>;
 
   const hasV = p.hasVariants;
@@ -141,9 +141,9 @@ export default function Product() {
       <div className="grid gap-8 md:grid-cols-2 lg:gap-14">
         <Gallery media={media} alt={p.name} />
         <div className="md:pt-4">
-          {p.brand && <Link to={`/?brands=${encodeURIComponent(p.brand)}`} className="text-sm font-semibold tracking-wide text-slate-500 uppercase hover:text-slate-900">{p.brand}</Link>}
+          {p.brand && <Link to={`/?brands=${encodeURIComponent(p.brand)}`} className="text-sm font-medium text-slate-500 hover:text-slate-900">{p.brand}</Link>}
           <div className="flex items-start justify-between gap-3">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{p.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{p.name}</h1>
             <button onClick={() => fav.toggle(p.id)} aria-pressed={liked} aria-label={liked ? 'Убрать из избранного' : 'В избранное'} className={`shrink-0 rounded-full border border-slate-200 bg-white p-2.5 ${liked ? 'text-rose-500' : 'text-slate-600 hover:text-slate-900'}`}><Heart size={20} fill={liked ? 'currentColor' : 'none'} /></button>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-slate-400">
@@ -151,7 +151,7 @@ export default function Product() {
             {p.reviews.count > 0 && <a href="#reviews" className="flex items-center gap-1 text-slate-600"><Stars value={p.reviews.avg} size={14} /> {p.reviews.avg} · {p.reviews.count} отзыв.</a>}
           </div>
           <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-3xl font-extrabold text-rose-600">{hasV && !variant && p.priceFrom ? 'от ' : ''}{money(price)}</span>
+            <span className={`text-3xl font-semibold tabular-nums ${oldPrice ? 'text-rose-600' : 'text-slate-900'}`}>{hasV && !variant && p.priceFrom ? 'от ' : ''}{money(price)}</span>
             {oldPrice && <span className="text-lg text-slate-400 line-through">{money(oldPrice)}</span>}
             {oldPrice && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-sm font-semibold text-rose-600">−{Math.round((1 - price / oldPrice) * 100)}%</span>}
           </div>
@@ -164,7 +164,7 @@ export default function Product() {
                   {p.groupCards.map((g) => (
                     <Link key={g.id} to={g.url} replace title={g.color || ''} aria-current={g.id === p.id ? 'true' : undefined}
                       className={`relative h-[72px] w-14 overflow-hidden rounded-xl bg-slate-100 ${g.id === p.id ? 'ring-2 ring-slate-900 ring-offset-2' : 'opacity-80 hover:opacity-100'}`}>
-                      {g.image ? <img src={g.image} alt={g.color || ''} className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[10px] text-slate-500">{g.color}</span>}
+                      {g.image ? <img src={g.image} alt={g.color || ''} className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[11px] text-slate-500">{g.color}</span>}
                     </Link>
                   ))}
                 </div>
@@ -218,7 +218,7 @@ export default function Product() {
 
           {p.attributes.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-2 text-lg font-bold">О товаре</h2>
+              <h2 className="mb-2 text-lg font-semibold">О товаре</h2>
               <dl className="text-sm">
                 {(allAttrs ? p.attributes : p.attributes.slice(0, 6)).map((a) => (
                   <div key={a.name} className="flex items-baseline gap-2 py-1.5">
@@ -228,14 +228,14 @@ export default function Product() {
                   </div>
                 ))}
               </dl>
-              {p.attributes.length > 6 && <button onClick={() => setAllAttrs(!allAttrs)} className="mt-1 text-sm font-medium text-indigo-600">{allAttrs ? 'Свернуть' : `Все характеристики (${p.attributes.length})`}</button>}
+              {p.attributes.length > 6 && <button onClick={() => setAllAttrs(!allAttrs)} className="mt-1 text-sm font-medium text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900">{allAttrs ? 'Свернуть' : `Все характеристики (${p.attributes.length})`}</button>}
             </section>
           )}
           {p.description && (
             <section className="mt-6">
-              <h2 className="mb-2 text-lg font-bold">Описание</h2>
+              <h2 className="mb-2 text-lg font-semibold">Описание</h2>
               <p className={`leading-relaxed whitespace-pre-line text-slate-600 ${fullDesc ? '' : 'line-clamp-5'}`}>{p.description}</p>
-              {p.description.length > 300 && <button onClick={() => setFullDesc(!fullDesc)} className="mt-1 text-sm font-medium text-indigo-600">{fullDesc ? 'Свернуть' : 'Читать полностью'}</button>}
+              {p.description.length > 300 && <button onClick={() => setFullDesc(!fullDesc)} className="mt-1 text-sm font-medium text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900">{fullDesc ? 'Свернуть' : 'Читать полностью'}</button>}
             </section>
           )}
         </div>

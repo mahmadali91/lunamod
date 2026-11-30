@@ -5,7 +5,7 @@ export default function About() {
   const { config, money } = useShop();
   return (
     <div className="mx-auto max-w-3xl px-4 pt-8">
-      <h1 className="mb-8 text-3xl font-bold tracking-tight">Доставка и оплата</h1>
+      <h1 className="mb-8 text-3xl font-semibold tracking-tight">Доставка и оплата</h1>
       <div className="space-y-4">
         {config.deliveryMethods.map((m) => {
           const Icon = m.carrier === 'pickup' ? Store : m.carrier === 'courier' ? Truck : Package;
